@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.app.NotificationManager;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -15,6 +16,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 public final class MainActivity extends Activity {
+    /** The app and the face share weather codes, so an older face shows wrong pictures. */
+    private static final String WATCH_FACE = "F";
     private static final int PADDING_PX = 48;
     private static final int ICON_PX = 240;
 
@@ -79,10 +82,19 @@ public final class MainActivity extends Activity {
         String listeners = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
         String thisListener = new ComponentName(this, MapsListenerService.class).flattenToString();
         boolean canRead = listeners != null && listeners.contains(thisListener);
-        status.setText("Read Maps notifications: " + (canRead ? "ON" : "OFF")
+        status.setText("Maps to Watch " + versionName() + " (use with watch face " + WATCH_FACE + ")"
+                + "\nRead Maps notifications: " + (canRead ? "ON" : "OFF")
                 + "\nSend notifications: " + (manager.areNotificationsEnabled() ? "ON" : "OFF"));
         raw.setText(MapsListenerService.lastRaw + "\n\nRecent turns, newest first:\n" + MapsListenerService.history());
         icon.setImageIcon(MapsListenerService.lastIcon);
+    }
+
+    private String versionName() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (PackageManager.NameNotFoundException e) {
+            throw new IllegalStateException("This app is not installed", e);
+        }
     }
 
     private void addButton(LinearLayout column, String label, Runnable action) {
