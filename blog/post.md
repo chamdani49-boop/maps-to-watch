@@ -1,321 +1,139 @@
-I ride a motorbike, and I didn't want my phone on the handlebar.
+That's my bike. That's my watch. And that little glowing road is Google Maps, except my watch has no idea.
 
-Constant engine vibration can damage a phone's camera, especially one with optical stabilisation. [Apple has published a warning about it](https://support.apple.com/en-us/102175). I wanted a separate navigation screen, with my phone safe in my pocket.
+**It thinks it's showing the weather.**
 
-My first plan was to build one with a Waveshare ESP32 display. Then I looked at the Redmi Watch 5 Lite on my wrist. It already had a bright screen, a battery and a Bluetooth connection to my phone.
+![My Redmi Watch 5 Lite strapped to my motorbike's handlebar, showing the navigation screen](https://raw.githubusercontent.com/gmpravin/maps-to-watch/main/blog/images/0-on-the-bike.jpg)
 
-There was one problem: I couldn't find any way to run my own apps on it.
+## It started with a camera I didn't want to kill
 
-This is how I got turn directions onto it anyway, by making the watch think it was showing the weather.
+You know the usual setup: phone on the handlebar, Maps open, go.
+
+The problem is vibration. [Apple even has a page about it](https://support.apple.com/en-us/102175): strong motorcycle vibrations can damage a phone's camera. I like my camera. I also like not getting lost.
+
+So I decided to build my own navigation screen and keep the phone in my pocket. The plan was a Waveshare ESP32 display, some wiring and a few weekends.
+
+Then I looked at my wrist.
+
+Bright screen. Battery. Bluetooth. Strap included. I was *wearing* the hardware I was about to build.
+
+## One small problem
+
+My Redmi Watch 5 Lite doesn't have Google Maps, and I couldn't find any way to put my own app on it.
+
+Fine. If I couldn't get in through the front door, I'd look for a window. I teamed up with Claude Code and we started trying things.
+
+## Window #1: pretend to be a song 🎵
+
+The watch shows whatever song is playing. So I wrote a small Android app that "plays" a song called **→ 200 m** by the artist **Turn right onto MG Road**.
+
+It worked! I had directions on my watch!
+
+It also looked exactly like a music player. Nobody has ever felt cool following a music player through traffic.
+
+## Window #2: pretend to be the weather 🌦️
+
+I could make my own watch face. But a watch face only shows things the watch already knows: time, battery, heart rate, weather...
+
+Wait. **Weather.**
+
+Weather is a number and a picture. Directions are... a number and a picture.
+
+- Temperature → metres to the next turn
+- Weather icon → which way to turn
+
+So when my turn is 200 metres away, my app tells the watch it's 200 degrees outside. And heavy rain? That means turn right.
+
+Here's the heart of the trick:
+
+```java
+new JSONObject()
+    .put("currentTemp", meters + 273)        // "It's 200° today!"
+    .put("currentConditionCode", turnCode);  // 502 = heavy rain = turn right
+```
+
+The `+ 273` is there because the weather is sent in Kelvin. Yes, my motorbike navigation runs on Kelvin.
+
+The whole journey looks like this:
+
+```
+Google Maps notification → my app → Gadgetbridge → watch face
+```
+
+[Gadgetbridge](https://gadgetbridge.org) is a brilliant open-source app that talks to the watch in place of the official one. It accepts weather from other apps, and it never asks why it's 200 degrees.
+
+## "No Errors" (there were errors)
+
+Next, I needed a watch face that draws arrows instead of clouds. I built one, and the compiler said:
+
+```
+------------- No Errors -------------
+```
+
+I installed it. The watch disconnected.
+
+I tried again. *Connecting...* Again. *Connecting...*
+
+So I tried a face that worked for other people. *Connecting...*
+
+That was the clue: maybe it wasn't only my design. It turned out that the compiler saves images in a way my watch's firmware can't read properly. Someone had already worked this out and shared [a tool that fixes it](https://github.com/small2cats/xiaomi-watchface-toolkit). Thank you, stranger on the internet.
+
+I ran the fix and installed it again. Around 2 in the morning, this showed up on my wrist:
+
+![The first working arrow face](https://raw.githubusercontent.com/gmpravin/maps-to-watch/main/blog/images/3-first-arrow-face.png)
+
+One green arrow. I was far too happy about it.
+
+## Then I got picky
+
+A sensible person would have gone to bed. I started redesigning it.
+
+I wanted something that felt like riding at night: a dark road and a glowing lane that bends where you need to turn. Two lovely Dribbble concepts ([this one](https://dribbble.com/shots/25741216-Apple-Watch-Navigation-Widget) and [this one](https://dribbble.com/shots/23156844-Navigation-Watch-App)) pointed the way.
+
+![The final design, with a light moving up the lane](https://raw.githubusercontent.com/gmpravin/maps-to-watch/main/blog/images/2-moving-preview.gif)
+
+That moving light is another small lie. It's just ten pictures, and the last digit of the seconds picks which one you see.
+
+## The mystery of the 525 KB road
+
+My beautiful new face was 525 KB, much bigger than any face I knew had worked on this watch. So we opened the file to see what was eating the space.
+
+The watch has 34 weather icons. I only needed 9 of them. The other 25 each had their own full copy of **the same empty road**.
+
+Twenty-five identical roads, taking up more than half the file, for weather I never use.
+
+Now the road is stored once, and each turn only paints over a small strip. **525 KB became 120 KB**, and it looks just as good.
 
 ![All ten navigation screens](https://raw.githubusercontent.com/gmpravin/maps-to-watch/main/blog/images/1-all-screens.png)
 
-**All the code is on GitHub:** [gmpravin/maps-to-watch](https://github.com/gmpravin/maps-to-watch)
+## Back to the bike
 
-## How it works
+I strapped the watch to the handlebar and started a route, with my phone safely off the mount.
 
-```
-Google Maps (phone)
-   │  ongoing notification: "200 m", "Turn right onto ..."
-   ▼
-My Android app
-   │  reads the distance and the turn
-   │  builds fake weather: temperature = metres, condition = turn
-   ▼
-Gadgetbridge (phone)
-   │  sends the "weather" over Bluetooth
-   ▼
-Custom watch face
-      temperature → big distance number
-      weather icon → road picture and turn sign
-```
+It isn't perfect:
 
-- **The app** is plain Java with no third-party libraries.
-- **[Gadgetbridge](https://gadgetbridge.org)** is an open-source app that replaces the watch's official companion app.
-- **The watch face** is generated by a Python script.
+- It's a drawing of each turn, not a live map.
+- It can't tell you which roundabout exit to take.
+- If Maps doesn't describe the turn in words, I get a big honest **?**
+- My watch's real weather is completely useless while I ride.
 
-I built it with Claude Code as my pair programmer. I chose the direction and tested on the real watch, and Claude wrote much of the code.
+I still keep voice directions on, and I only glance at the screen when it's safe. But it's mine, and it cost me nothing extra.
 
-## What you need
+## What stayed with me
 
-- A Redmi Watch 5 Lite. I tested firmware 5.2.154 only, so other models and versions may not work.
-- An Android phone with Google Maps
-- [Gadgetbridge](https://gadgetbridge.org)
-- To build it yourself: JDK 17+, the Android SDK, Docker, and Python with Pillow
+**Look at what you already own.** I nearly spent weeks building a screen I was already wearing.
 
-**Be careful:** a bad watch face can restart the watch. Try this at your own risk, and never install unofficial firmware files.
+**A closed door isn't the end.** The watch wouldn't take my app, but it happily took my "weather".
 
-## Step 0: Connect the watch to Gadgetbridge
+**You can build things that used to feel out of reach.** Claude wrote much of the code. I brought the itch, the stubbornness and the motorbike.
 
-Xiaomi watches need a secret auth key before another app can connect.
+## Want to try it?
 
-1. Pair the watch with Mi Fitness as usual.
-2. Follow [Gadgetbridge's official guide](https://gadgetbridge.org/basics/pairing/huami-xiaomi-server/) to get your key.
-3. Stop Mi Fitness completely.
-4. Add the watch in Gadgetbridge and enter the key **with `0x` in front**. Leaving that out kept me stuck on "Connecting...".
+The code, the watch face and the setup steps are all on GitHub: **[gmpravin/maps-to-watch](https://github.com/gmpravin/maps-to-watch)**
 
-Treat the key like a password. Don't share it, or any log file that contains it. Unpairing or resetting the watch changes it.
+If you want every technical detail, there's a [full step-by-step guide](https://github.com/gmpravin/maps-to-watch/blob/main/blog/full-guide.md) too. I've only tested it on a Redmi Watch 5 Lite with firmware 5.2.154, so be careful with anything else.
 
-## Step 1: Read the directions from Google Maps
+Huge thanks to the people behind [Gadgetbridge](https://gadgetbridge.org), [Mi Create](https://github.com/ooflet/Mi-Create) and [Xiaomi Watchface Toolkit](https://github.com/small2cats/xiaomi-watchface-toolkit), and to [n35tef](https://github.com/n35tef/redmi-watch5lite-claude-faces) and [dppablito4-oss](https://github.com/dppablito4-oss/redmi_5_lite) for sharing what they learned about this watch.
 
-While you navigate, Google Maps keeps an ongoing notification with the next step. Android lets an app read notifications through a `NotificationListenerService`, once the user allows it in Settings.
+*This is a personal project, not connected with Google, Xiaomi, Beeline or Yamaha.*
 
-```java
-@Override
-public void onNotificationPosted(StatusBarNotification posted) {
-    if (!isNavigation(posted)) return;
-    Bundle extras = posted.getNotification().extras;
-    NavInstruction step = NavInstruction.parse(
-            extras.getCharSequence(Notification.EXTRA_TITLE),
-            extras.getCharSequence(Notification.EXTRA_TEXT));
-    if (step == null) return;
-    weatherFace.show(step);
-}
-
-private static boolean isNavigation(StatusBarNotification posted) {
-    return "com.google.android.apps.maps".equals(posted.getPackageName()) && posted.isOngoing();
-}
-```
-
-A small parser turns the text into two values: a distance in metres and a direction.
-
-```java
-Direction direction() {
-    String words = instruction.toLowerCase(Locale.ROOT);
-    if (words.contains("u-turn")) return Direction.U_TURN;
-    if (words.contains("roundabout")) return Direction.ROUNDABOUT;
-    if (words.matches(".*\\b(slight|keep) left\\b.*")) return Direction.SLIGHT_LEFT;
-    // ... the other turns
-    return Direction.UNKNOWN;
-}
-```
-
-The distance needs care too. Maps can say `200 m`, `1.2 km` or `500 ft`, so the parser converts everything to metres. It also ignores lines with an arrival time, because "12 min" is not a distance to a turn.
-
-The service must be declared in the manifest, so that only Android itself can connect to it:
-
-```xml
-<service
-    android:name=".MapsListenerService"
-    android:exported="true"
-    android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-    <intent-filter>
-        <action android:name="android.service.notification.NotificationListenerService" />
-    </intent-filter>
-</service>
-```
-
-The app has no internet permission, so it can't upload what it reads. Google Play Protect may still warn about a sideloaded app that asks to read notifications. That's reasonable, so read the code before you trust it.
-
-The parser has no Android imports, so I can test it on my laptop without a phone.
-
-This isn't an official Google Maps API. If Google changes the notification text, the parser will need an update.
-
-## Step 2: First attempt, the Music screen
-
-The watch already shows the current song. So my app created a `MediaSession` where the "song" was the next turn:
-
-```java
-session.setMetadata(new MediaMetadata.Builder()
-        .putString(MediaMetadata.METADATA_KEY_TITLE, "→ 200 m")
-        .putString(MediaMetadata.METADATA_KEY_ARTIST, "Turn right onto MG Road")
-        .build());
-```
-
-It worked, and it could even show street names. But it was only text on a music player. I wanted a proper navigation screen.
-
-## Step 3: The weather trick
-
-A custom watch face can't receive any data I like. It can only show values the watch already knows, such as time, battery, heart rate and **weather**.
-
-Weather has exactly what I needed:
-
-- **A number:** the temperature
-- **A picture chosen by a code:** the weather icon
-
-Gadgetbridge accepts weather from other apps through a broadcast. My app sends the distance as the temperature:
-
-```java
-int kelvin = meters + 273;
-JSONObject weather = new JSONObject()
-        .put("timestamp", (int) (System.currentTimeMillis() / 1000))
-        .put("location", "Navigation")
-        .put("currentTemp", kelvin)
-        .put("currentConditionCode", direction.weatherCode);
-
-context.sendBroadcast(new Intent("nodomain.freeyourgadget.gadgetbridge.ACTION_GENERIC_WEATHER")
-        .setPackage("nodomain.freeyourgadget.gadgetbridge")
-        .putExtra("WeatherJson", weather.toString()));
-```
-
-Gadgetbridge expects Kelvin, so 200 metres is sent as 473 K, and the watch shows 200.
-
-The turns use OpenWeatherMap condition codes. Gadgetbridge converts each one into the watch's own icon number:
-
-| Turn | Code I send | Icon number on the watch |
-|---|---|---|
-| Straight | 504 | 12 |
-| Left | 503 | 11 |
-| Right | 502 | 10 |
-| Slight left | 602 | 16 |
-| Slight right | 622 | 17 |
-| U-turn | 611 | 6 |
-| Roundabout | 615 | 13 |
-| Arrived | 511 | 19 |
-
-So "heavy rain" can mean "turn right". My watch face replaces each weather icon with a turn picture.
-
-The app sends a new turn immediately, but limits distance updates to one every 3 seconds:
-
-```java
-void show(NavInstruction step) {
-    Direction direction = step.direction();
-    long now = SystemClock.elapsedRealtime();
-    if (direction == lastDirection && now - lastSentAt < 3000) return;
-    lastDirection = direction;
-    lastSentAt = now;
-    send(Math.min(Math.max(step.meters, 0), 9999), direction.weatherCode);
-}
-```
-
-When navigation ends, it sends 0 and "clear sky", which my face shows as an empty turn box.
-
-## Step 4: Build the watch face
-
-Mi Create is an open-source watch face editor for Xiaomi devices. Its projects are XML files plus images, so my Python script draws every image with Pillow and writes the project itself.
-
-These are the data sources I used:
-
-| Source | Meaning | What I show |
-|---|---|---|
-| `2031` | Temperature | Distance in metres |
-| `3031` | Weather icon | Turn picture |
-| `0811`, `1011` | Hour, minute | Clock |
-| `1911` | Last digit of the seconds | Moving light |
-
-This is how the script connects the weather icon to my turn pictures:
-
-```python
-ET.SubElement(screen, "Widget", Shape="31", Name="turn",
-              X="0", Y="164", Width="410", Height="120",
-              Index_Src="3031",  # weather icon number
-              BitmapList="(0):turn_idle.png|...|(10):turn_right.png|(11):turn_left.png|...")
-```
-
-When the watch receives icon number 10, it shows `turn_right.png`.
-
-A few rules I followed for this watch:
-
-- The screen is 410 × 502 pixels, and the preview is 244 × 298.
-- Use at most 256 colours for each list of pictures.
-- The temperature needs 12 pictures: 0 to 9, a minus sign and a dot.
-
-The compiler is a Windows program and I use a Mac, so I ran it with Wine inside a Docker container with no network access.
-
-## Step 5: The bug that said "No Errors"
-
-The compiler reported "No Errors". But every time I installed the face, the watch dropped its Bluetooth connection.
-
-I tried a face that other people had working. It failed too, which suggested that my design wasn't the only problem.
-
-The clue was the firmware version, 5.2.154. The [Xiaomi Watchface Toolkit](https://github.com/small2cats/xiaomi-watchface-toolkit) project had documented that the usual compiler writes compressed images that this firmware can't decode properly. Its `xiaomi_bin_fixer.py` script encodes them again in the right format:
-
-```bash
-python3 xiaomi_bin_fixer.py NavFace.face NavFace.fprj -o NavFace-fixed.bin
-```
-
-The next face installed, and the arrows appeared on my wrist.
-
-![The first arrow face](https://raw.githubusercontent.com/gmpravin/maps-to-watch/main/blog/images/3-first-arrow-face.png)
-
-**Lesson:** "it compiles" only means the compiler is happy. Test with a file that is known to work on your exact device and firmware.
-
-## Step 6: Make it look good
-
-A plain green arrow worked, but I wanted something I'd enjoy using. I tried a version inspired by the Beeline Moto II:
-
-![The version inspired by Beeline](https://raw.githubusercontent.com/gmpravin/maps-to-watch/main/blog/images/4-beeline-style-version.png)
-
-Then I found two Dribbble concepts I loved ([one](https://dribbble.com/shots/25741216-Apple-Watch-Navigation-Widget), [two](https://dribbble.com/shots/23156844-Navigation-Watch-App)). They inspired the final design: a night road with a glowing lane that bends towards the turn.
-
-![The final face with its moving light](https://raw.githubusercontent.com/gmpravin/maps-to-watch/main/blog/images/2-moving-preview.gif)
-
-The moving light isn't a real animation, because the watch's own animation type was reported to restart this model. Instead, there are ten pictures, and the last digit of the seconds chooses which one to show.
-
-## Step 7: From 525 KB to 120 KB
-
-The new design was 525 KB. The largest face I knew had been tested on this watch was 300 KB, so I measured what was inside the file.
-
-The weather icon list has 34 slots, and I only use 9. The other 25 all held the same full-size "not navigating" road. The file format stores every copy separately, so **one repeated picture took up 285 KB**.
-
-The fix was to use layers:
-
-1. The road and the arrow are stored **once**, in the background.
-2. Each turn replaces only a small strip of the road.
-3. Unused slots are transparent, so they take almost no space.
-
-The final file is **120 KB, 77% smaller**, with almost the same look.
-
-## Build and install it yourself
-
-**1. Get the code**
-
-```bash
-git clone https://github.com/gmpravin/maps-to-watch.git
-cd maps-to-watch
-```
-
-**2. Build the app and run its tests**
-
-```bash
-./gradlew :app:assembleDebug :app:testDebugUnitTest
-```
-
-Copy `app/build/outputs/apk/debug/app-debug.apk` to your phone and install it.
-
-**3. Build the watch face** (or use the ready-made `watchface/NavNight.bin`)
-
-```bash
-watchface/build.sh
-```
-
-This draws, compiles and fixes the face. It also rebuilds all 10 screens from the finished file, so you can check them before anything touches the watch.
-
-**4. Install the face**
-
-Switch the watch to a built-in face first. Then open Gadgetbridge's file installer and choose `NavNight.bin`. If the watch restarts, go back to a built-in face and don't try the same file again.
-
-**5. Test it without riding**
-
-In the app, allow notification access, then tap **Watch face test: all arrows**. Nine turns should appear, one every 4 seconds.
-
-**6. Start a route in Google Maps**
-
-Try it on foot first. If updates stop when the phone is locked, allow background use for both apps.
-
-## What it can't do
-
-- **It isn't a live map.** There is one picture for each type of turn.
-- **It doesn't show which roundabout exit to take.**
-- **If the notification doesn't name the turn in words,** the watch shows a "?".
-- **The watch's weather is wrong while I navigate,** for obvious reasons. 😄
-- **Gadgetbridge replaces the official app,** because only one of them can be connected at a time.
-
-Safety matters more than any gadget. I keep voice directions on and only glance at the watch when it's safe.
-
-## What I learned
-
-1. **Look at what you already own.** I nearly built new hardware to get a screen I was already wearing.
-2. **A limited system still has inputs.** If you can't add a new one, reuse an old one.
-3. **Measure before you optimise.** I would never have guessed that 25 hidden copies were the problem.
-4. **Someone may have solved your strangest bug.** Without the open-source community, I'd still be watching "Connecting...".
-
-## Thank you
-
-The full code is on GitHub: [gmpravin/maps-to-watch](https://github.com/gmpravin/maps-to-watch). If you try it on another watch, I'd love to hear what happens.
-
-This was possible because of [Gadgetbridge](https://gadgetbridge.org), [Mi Create](https://github.com/ooflet/Mi-Create), [Xiaomi Watchface Toolkit](https://github.com/small2cats/xiaomi-watchface-toolkit), and the Redmi Watch 5 Lite projects by [n35tef](https://github.com/n35tef/redmi-watch5lite-claude-faces) and [dppablito4-oss](https://github.com/dppablito4-oss/redmi_5_lite).
-
-This is a personal project. It isn't connected with Google, Xiaomi or Beeline.
-
-**What do you own that could do something it was never meant to do?** Tell me in the comments.
+**Now look around your room. What do you own that could be tricked into doing something better?** Tell me in the comments. 👇
