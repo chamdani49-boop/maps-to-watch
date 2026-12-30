@@ -17,7 +17,7 @@ import android.widget.TextView;
 
 public final class MainActivity extends Activity {
     /** The app and the face share weather codes, so an older face shows wrong pictures. */
-    private static final String WATCH_FACE = "F";
+    private static final String WATCH_FACE = "NavNight km";
     private static final int PADDING_PX = 48;
     private static final int ICON_PX = 240;
 

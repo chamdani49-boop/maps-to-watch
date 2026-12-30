@@ -17,6 +17,7 @@ from make_face import DEVICE_TYPE, GREY, H, HERE, PICTURES, PREVIEW, PREVIEW_COL
 from make_ride_face import on_watch, turn_icon
 
 PROJECT, S = "NavNight", 3
+FACE_TITLE = "NavNight km"
 CX = W // 2
 # The road is drawn in its own coordinates, starting SCENE_Y pixels down the screen. The horizon is above it.
 SCENE_Y, SCENE_H, HORIZON = 164, 338, -110
@@ -165,7 +166,6 @@ def draw_all():
         sheet.paste(scene(name), (i * W, SCENE_Y))
     d = ImageDraw.Draw(sheet)
     sheet.paste(box("idle"), BOX_XY)
-    d.text((NUMBER_XY[0] + 2 * DIGIT[0], LABEL_Y), "metres", font=font(26), fill=GREY, anchor="mm")
     d.text((CX, CLOCK_Y + 20), ":", font=font(38), fill=GREY, anchor="mm")
     sheet = sheet.quantize(SCENE_COLOURS, dither=Image.Dither.NONE).convert("RGBA")
     screens = {name: sheet.crop((i * W, 0, (i + 1) * W, H)) for i, name in enumerate(names)}
@@ -190,12 +190,13 @@ def light(index):
 
 
 def unit(name):
-    """Drawn over the number: nothing for metres, a point and "km" for tenths of a kilometre, or "GO" without a number."""
+    """Drawn over the number: "metres", a point and "km" for tenths of a kilometre, or "GO" without a number."""
     im = Image.new("RGBA", (UNIT_W * S, UNIT_H * S), CLEAR)
-    if name == "metres":
-        return im.resize((UNIT_W, UNIT_H))
     d = ImageDraw.Draw(im)
     middle = UNIT_W * S // 2
+    if name == "metres":
+        d.text((middle, (LABEL_Y - UNIT_XY[1]) * S), "metres", font=font(26 * S), fill=GREY, anchor="mm")
+        return im.resize((UNIT_W, UNIT_H), Image.LANCZOS)
     top = 0 if name == "none" else 92
     d.rectangle((0, top * S, UNIT_W * S, UNIT_H * S), fill=(0, 0, 0, 255))
     d.text((middle, (LABEL_Y - UNIT_XY[1]) * S), "km" if name == "km" else "follow the road", font=font(26 * S), fill=GREY, anchor="mm")
@@ -260,7 +261,7 @@ def main():
         im.quantize(32, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).convert("RGBA").save(images / f"unit_{name}.png")
     slots = [SLOTS.get(slot, IDLE_SLOT) for slot in range(WEATHER_SLOTS)]
     root = ET.Element("FaceProject", DeviceType=DEVICE_TYPE, Id="")
-    screen = ET.SubElement(root, "Screen", Title=PROJECT, Bitmap="preview.png")
+    screen = ET.SubElement(root, "Screen", Title=FACE_TITLE, Bitmap="preview.png")
     shared = {"Alpha": "255", "Visible_Src": "0"}
     ET.SubElement(screen, "Widget", Shape="30", Name="background", Bitmap="background.png",
                   X="0", Y="0", Width=str(W), Height=str(H), **shared)
@@ -286,7 +287,7 @@ def main():
                   Height=str(UNIT_H), Index_Src="3031", DefaultIndex="0", Alignment="0", Spacing="0", Blanking="0",
                   BitmapList="|".join(f"({i}):unit_{name}.png" for i, (_, _, name) in enumerate(slots)), **shared)
     parts = (background, strips, boxes, lights, units)
-    compose(*parts, 10, 200, 8).convert("RGB").resize(PREVIEW, Image.LANCZOS).quantize(
+    compose(*parts, 3, 19, 8).convert("RGB").resize(PREVIEW, Image.LANCZOS).quantize(
         PREVIEW_COLOURS, dither=Image.Dither.NONE).save(images / "preview.png")
     ET.indent(root)
     ET.ElementTree(root).write(HERE / PROJECT / f"{PROJECT}.fprj", encoding="utf-8", xml_declaration=True)

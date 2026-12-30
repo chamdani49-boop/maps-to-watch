@@ -5,6 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 FACE=NavNight
+# Its own ID, so the watch and Gadgetbridge never mix it up with an older NavNight.
+FACE_ID=745600310
 WORK=.work
 IMAGE=maps-to-watch-builder
 COMPILER_URL=https://raw.githubusercontent.com/ooflet/Mi-Create/HEAD/src/compiler/compile.exe
@@ -42,6 +44,7 @@ grep -q "No Errors" "$WORK/compile.log" || { cat "$WORK/compile.log"; exit 1; }
 
 echo "3/4 Fixing the image format for firmware 5.2.154"
 python3 "$WORK/toolkit/xiaomi_bin_fixer.py" "$WORK/out/$FACE.face" "$WORK/$FACE/$FACE.fprj" -o "$FACE.bin"
+python3 builder/set_id.py "$FACE.bin" "$FACE_ID"
 
 echo "4/4 Rebuilding the screens from the finished file"
 python3 check_night_face.py "$WORK/toolkit" "$FACE.bin" "$WORK/check.png"
