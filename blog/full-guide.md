@@ -20,7 +20,7 @@ Google Maps (phone)
    ▼
 My Android app
    │  reads the distance and the turn
-   │  builds fake weather: temperature = metres, condition = turn
+   │  builds fake weather: temperature = distance, condition = turn
    ▼
 Gadgetbridge (phone)
    │  sends the "weather" over Bluetooth
@@ -67,7 +67,8 @@ public void onNotificationPosted(StatusBarNotification posted) {
     Bundle extras = posted.getNotification().extras;
     NavInstruction step = NavInstruction.parse(
             extras.getCharSequence(Notification.EXTRA_TITLE),
-            extras.getCharSequence(Notification.EXTRA_TEXT));
+            extras.getCharSequence(Notification.EXTRA_TEXT),
+            turnInPicture(posted.getNotification().getLargeIcon()));
     if (step == null) return;
     weatherFace.show(step);
 }
@@ -77,18 +78,15 @@ private static boolean isNavigation(StatusBarNotification posted) {
 }
 ```
 
-A small parser turns the text into two values: a distance in metres and a direction.
+(The code samples here are slightly simplified.) A small parser turns the notification into two values: a distance in metres and a direction.
 
 ```java
 Direction direction() {
-    String words = instruction.toLowerCase(Locale.ROOT);
-    if (words.contains("u-turn")) return Direction.U_TURN;
-    if (words.contains("roundabout")) return Direction.ROUNDABOUT;
-    if (words.matches(".*\\b(slight|keep) left\\b.*")) return Direction.SLIGHT_LEFT;
-    // ... the other turns
-    return Direction.UNKNOWN;
+    return pictured == Direction.UNKNOWN ? directionInWords() : pictured;
 }
 ```
+
+Maps often sends only a road name and shows the turn as a **picture**. So the app shrinks that picture to 32 × 32 black-and-white pixels and compares it with a table of known turns from Gadgetbridge. If nothing matches, it looks for words such as "turn left". It takes the **first** turn in the text, because Maps can write "Turn right, then turn left".
 
 The distance needs care too. Maps can say `200 m`, `1.2 km` or `500 ft`, so the parser converts everything to metres. It also ignores lines with an arrival time, because "12 min" is not a distance to a turn.
 
@@ -136,12 +134,12 @@ Weather has exactly what I needed:
 Gadgetbridge accepts weather from other apps through a broadcast. My app sends the distance as the temperature:
 
 ```java
-int kelvin = meters + 273;
+int kelvin = number + 273;
 JSONObject weather = new JSONObject()
         .put("timestamp", (int) (System.currentTimeMillis() / 1000))
         .put("location", "Navigation")
         .put("currentTemp", kelvin)
-        .put("currentConditionCode", direction.weatherCode);
+        .put("currentConditionCode", conditionCode);
 
 context.sendBroadcast(new Intent("nodomain.freeyourgadget.gadgetbridge.ACTION_GENERIC_WEATHER")
         .setPackage("nodomain.freeyourgadget.gadgetbridge")
@@ -150,7 +148,7 @@ context.sendBroadcast(new Intent("nodomain.freeyourgadget.gadgetbridge.ACTION_GE
 
 Gadgetbridge expects Kelvin, so 200 metres is sent as 473 K, and the watch shows 200.
 
-The turns use OpenWeatherMap condition codes. Gadgetbridge converts each one into the watch's own icon number:
+The turns use OpenWeatherMap condition codes. Gadgetbridge converts each one into the watch's own icon number. These are the codes for a turn that is close:
 
 | Turn | Code I send | Icon number on the watch |
 |---|---|---|
@@ -165,18 +163,41 @@ The turns use OpenWeatherMap condition codes. Gadgetbridge converts each one int
 
 So "heavy rain" can mean "turn right". My watch face replaces each weather icon with a turn picture.
 
+### Two bugs I found on the road
+
+My first version had only those codes, and real rides showed two problems:
+
+- **1.9 km appeared as 900 metres.** The watch dropped the first digit of 1900.
+- **The lane bent too early.** With a right turn 1.9 km away, the watch already drew the bend, while the real road curved left first.
+
+So each turn now has up to three codes:
+
+| Distance | Number I send | What the face shows |
+|---|---|---|
+| Up to 300 m | Metres | Bent lane, "metres" |
+| 301 to 999 m | Metres | Straight lane with the turn in the box, "metres" |
+| 1 km or more | Tenths of a km, so 1.9 km is sent as 19 | Straight lane with the turn in the box, plus a point and "km" |
+
+U-turns and roundabouts keep their own picture below 1 km. The extra codes are weather types I hadn't used yet.
+
+**The app and the face must match.** An old face doesn't know the new codes, so it showed 2.8 km as "28 metres" with no turn icon. The new face has its own name and ID, so the two are hard to mix up.
+
 The app sends a new turn immediately, but limits distance updates to one every 3 seconds:
 
 ```java
 void show(NavInstruction step) {
-    Direction direction = step.direction();
-    long now = SystemClock.elapsedRealtime();
-    if (direction == lastDirection && now - lastSentAt < 3000) return;
-    lastDirection = direction;
-    lastSentAt = now;
-    send(Math.min(Math.max(step.meters, 0), 9999), direction.weatherCode);
+    FaceValue next = FaceValue.of(step.direction(), step.meters);
+    handler.removeCallbacksAndMessages(null);
+    long wait = lastSentAt + 3000 - SystemClock.elapsedRealtime();
+    if (next.code != lastCode || wait <= 0) {
+        show(next);
+    } else {
+        handler.postDelayed(() -> show(next), wait);
+    }
 }
 ```
+
+An update that comes too early waits its turn, so the latest distance is never lost.
 
 When navigation ends, it sends 0 and "clear sky", which my face shows as an empty turn box.
 
@@ -188,8 +209,8 @@ These are the data sources I used:
 
 | Source | Meaning | What I show |
 |---|---|---|
-| `2031` | Temperature | Distance in metres |
-| `3031` | Weather icon | Turn picture |
+| `2031` | Temperature | Distance number |
+| `3031` | Weather icon | Turn picture, and metres or km |
 | `0811`, `1011` | Hour, minute | Clock |
 | `1911` | Last digit of the seconds | Moving light |
 
@@ -246,7 +267,7 @@ The moving light isn't a real animation, because the watch's own animation type 
 
 The new design was 525 KB. The largest face I knew had been tested on this watch was 300 KB, so I measured what was inside the file.
 
-The weather icon list has 34 slots, and I only use 9. The other 25 all held the same full-size "not navigating" road. The file format stores every copy separately, so **one repeated picture took up 285 KB**.
+The weather icon list has 34 slots, and I only used 9 at the time. The other 25 all held the same full-size "not navigating" road. The file format stores every copy separately, so **one repeated picture took up 285 KB**.
 
 The fix was to use layers:
 
@@ -254,7 +275,7 @@ The fix was to use layers:
 2. Each turn replaces only a small strip of the road.
 3. Unused slots are transparent, so they take almost no space.
 
-The final file is **120 KB, 77% smaller**, with almost the same look.
+That version was **120 KB, 77% smaller**, with almost the same look. The km display added later brings it to 170 KB.
 
 ## Build and install it yourself
 
@@ -283,11 +304,13 @@ This draws, compiles and fixes the face. It also rebuilds all 10 screens from th
 
 **4. Install the face**
 
-Switch the watch to a built-in face first. Then open Gadgetbridge's file installer and choose `NavNight.bin`. If the watch restarts, go back to a built-in face and don't try the same file again.
+Switch the watch to a built-in face first. Then open Gadgetbridge's file installer and choose `NavNight.bin`. It appears as **NavNight km**. If the watch restarts, go back to a built-in face and don't try the same file again.
 
 **5. Test it without riding**
 
-In the app, allow notification access, then tap **Watch face test: all arrows**. Nine turns should appear, one every 4 seconds.
+In the app, allow notification access, then tap **Watch face test: all arrows**. Twelve screens should appear, one every 4 seconds. The first four should be **GO**, **1.9 km**, **900 metres** and **200 metres**.
+
+To test a whole trip from your chair, use a mock location app such as MockLoc to replay a route while Google Maps navigates it. Turn it off before a real ride.
 
 **6. Start a route in Google Maps**
 
@@ -297,7 +320,9 @@ Try it on foot first. If updates stop when the phone is locked, allow background
 
 - **It isn't a live map.** There is one picture for each type of turn.
 - **It doesn't show which roundabout exit to take.**
-- **If the notification doesn't name the turn in words,** the watch shows a "?".
+- **It can't show bends that Google doesn't announce,** or distances above 9.9 km.
+- **The face can't show road names.** They appear on notification cards instead.
+- **If the app knows neither the picture nor the words,** the watch shows a "?".
 - **The watch's weather is wrong while I navigate,** for obvious reasons. 😄
 - **Gadgetbridge replaces the official app,** because only one of them can be connected at a time.
 

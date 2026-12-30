@@ -4,7 +4,7 @@ Google Maps turn directions on a **Redmi Watch 5 Lite**, by making the watch thi
 
 ![All screens](watchface/NavNight-sheet.png)
 
-The watch can't run third-party apps, but a custom watch face can show the weather. So the app sends **temperature = metres to the turn** and **weather icon = turn direction**, and the face draws them as a night road.
+The watch can't run third-party apps, but a custom watch face can show the weather. So the app sends **temperature = distance to the turn** and **weather icon = turn direction**, and the face draws them as a night road.
 
 ```
 Google Maps notification → this Android app → Gadgetbridge → custom watch face
@@ -18,9 +18,9 @@ One setup only: Redmi Watch 5 Lite (firmware **5.2.154**), vivo X200T, and Gadge
 
 1. **Connect the watch to [Gadgetbridge](https://gadgetbridge.org).** Pair it with Mi Fitness first, then follow [Gadgetbridge's guide to get your watch's auth key](https://gadgetbridge.org/basics/pairing/huami-xiaomi-server/). Enter the key with `0x` in front. Treat the key like a password: never post it or your Mi Fitness logs.
 2. **Stop Mi Fitness.** Only one app can be connected to the watch at a time.
-3. **Install the face.** Switch the watch to a built-in face, then install [`watchface/NavNight.bin`](watchface/NavNight.bin) with Gadgetbridge's file installer.
+3. **Install the face.** The app and the face share weather codes, so always update both together. An old face shows 2.8 km as "28 metres". Switch the watch to a built-in face, then install [`watchface/NavNight.bin`](watchface/NavNight.bin) with Gadgetbridge's file installer.
 4. **Build and install the app** (below). Android may ask you to allow restricted settings for sideloaded apps.
-5. **In the app,** tap *1. Allow notification access*, then *Watch face test: all arrows*. Nine turns should appear, one every 4 seconds.
+5. **In the app,** tap *1. Allow notification access*, then *Watch face test: all arrows*. Twelve screens should appear, one every 4 seconds, starting with **GO**, **1.9 km**, **900 metres** and **200 metres**.
 6. **Start a route in Google Maps.** The face follows it.
 
 If updates stop when the phone is locked, allow background use for this app and Gadgetbridge.
@@ -53,18 +53,24 @@ The script draws the images, downloads Mi Create's compiler and Xiaomi Watchface
 |---|---|
 | `MapsListenerService.java` | Reads the Google Maps notification |
 | `NavInstruction.java` | Turns its text into metres and a direction |
-| `Direction.java` | Weather code for each turn |
+| `TurnPictures.java` | Recognises the turn picture when Maps sends only a road name |
+| `Direction.java` | Weather codes for each turn |
+| `FaceValue.java` | Chooses metres or km, and a straight or bent lane |
 | `WeatherFace.java` | Sends the fake weather to Gadgetbridge |
 | `MusicScreen.java` | Also shows the turn as a "song" |
 | `watchface/make_night_face.py` | Draws the face |
+| `watchface/builder/set_id.py` | Gives the face its own ID, because the compiler ignores the project's |
 | `watchface/check_night_face.py` | Rebuilds the screens from a finished file |
 
-`make_face.py` (plain arrows) and `make_ride_face.py` (Beeline style) are earlier designs. The final face reuses parts of them, and their weather numbers must stay in step with `Direction.java`.
+`make_face.py` (plain arrows) and `make_ride_face.py` (Beeline style) are earlier designs. The final face reuses parts of them, and the weather numbers in `make_face.py` and `make_night_face.py` must stay in step with `Direction.java`.
 
 ## Limits
 
 - One drawing per type of turn, not a live map. It doesn't show roundabout exits.
-- The app reads English notification text. If Google changes it, or shows a turn only as a picture, the face shows **?**.
+- The lane bends for a left or right turn only in the last 300 m. It can't show bends in the road that Google doesn't announce.
+- The longest distance it can show is 9.9 km.
+- The face can't show road names. They appear on notification cards instead.
+- The app reads English notification text and known turn pictures. If Google changes them, the face may show **?**.
 - The moving light is an effect. It doesn't show speed or distance.
 - The watch's weather is wrong while you navigate.
 - Keep voice directions on, and only look at the watch when it is safe.
