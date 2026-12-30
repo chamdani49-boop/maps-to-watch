@@ -1,0 +1,33 @@
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "com.mapstowatch"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.mapstowatch"
+        minSdk 29
+        targetSdk 35
+        versionCode 4
+        versionName "1.3"
+    }
+
+    buildTypes {
+        // Music screen test only: has no notification access, which Play Protect can block when sideloaded.
+        musicTest {
+            initWith debug
+            applicationIdSuffix ".musictest"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    testImplementation "junit:junit:4.13.2"
+}

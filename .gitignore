@@ -1,0 +1,15 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+__pycache__/
+watchface/.work/
+watchface/Nav*/
+watchface/arrows.png
+watchface/NavSimple-preview.png
+watchface/NavRide-preview.gif
+*.zip
+*.log
+*key*.txt
