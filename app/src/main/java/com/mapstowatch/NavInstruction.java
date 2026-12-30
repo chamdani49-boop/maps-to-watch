@@ -81,6 +81,11 @@ final class NavInstruction {
         return pictured == Direction.UNKNOWN ? directionInWords() : pictured;
     }
 
+    /** False when the text is only a road name, and the turn came from the picture. */
+    boolean namesTheTurn() {
+        return pictured == Direction.UNKNOWN ? direction() != Direction.UNKNOWN : directionInWords() == pictured;
+    }
+
     /** The first turn named in the text, because Maps can add the one after it ("Turn right, then turn left"). */
     private Direction directionInWords() {
         String words = instruction.toLowerCase(Locale.ROOT);

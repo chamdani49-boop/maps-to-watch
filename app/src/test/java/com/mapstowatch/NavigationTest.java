@@ -125,4 +125,24 @@ public class NavigationTest {
         java.util.Arrays.fill(solid, -1);
         assertEquals(Direction.UNKNOWN, TurnPictures.match(solid));
     }
+
+    private static void assertSpoken(String expected, String distance, String text, Direction pictured) {
+        assertEquals(expected, SpokenStep.of(NavInstruction.parse(distance, text, pictured)));
+    }
+
+    @Test public void speaksTheInstructionWhenItNamesTheTurn() {
+        assertSpoken("In 200 metres, Turn right onto MG Road", "195 m", "Turn right onto MG Road", Direction.UNKNOWN);
+        assertSpoken("In 200 metres, Turn right onto MG Road", "195 m", "Turn right onto MG Road", Direction.RIGHT);
+    }
+
+    @Test public void speaksTheTurnFromThePictureWithARoadName() {
+        assertSpoken("In 2.8 kilometres, keep left onto Rajiv Gandhi IT Expy", "2.8 km", "Rajiv Gandhi IT Expy", Direction.SLIGHT_LEFT);
+        assertSpoken("In 1 kilometre, turn left toward Adyar", "980 m", "toward Adyar", Direction.LEFT);
+        assertSpoken("In 50 metres, turn left onto Head Post Office Rd", "50 m", "Head Post Office Rd", Direction.LEFT);
+    }
+
+    @Test public void leavesOutTheDistanceWhenTheTurnIsNow() {
+        assertSpoken("turn left onto SEZ Ave", "0 m", "SEZ Ave", Direction.LEFT);
+        assertSpoken("continue straight on SEZ Ave", null, "SEZ Ave", Direction.STRAIGHT);
+    }
 }

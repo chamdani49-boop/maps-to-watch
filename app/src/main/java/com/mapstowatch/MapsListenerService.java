@@ -28,6 +28,9 @@ public final class MapsListenerService extends NotificationListenerService {
     private WatchNotifier notifier;
     private MusicScreen musicScreen;
     private WeatherFace weatherFace;
+    private WatchSpeaker speaker;
+    private AppSettings settings;
+    static volatile String lastVoiceResult = "Nothing spoken yet";
     private boolean isNavigating;
 
     @Override
@@ -36,6 +39,8 @@ public final class MapsListenerService extends NotificationListenerService {
         notifier = new WatchNotifier(this);
         musicScreen = new MusicScreen(this);
         weatherFace = new WeatherFace(this);
+        settings = new AppSettings(this);
+        speaker = new WatchSpeaker(this, result -> lastVoiceResult = result);
     }
 
     @Override
@@ -59,7 +64,9 @@ public final class MapsListenerService extends NotificationListenerService {
         remember(step);
         weatherFace.show(step);
         musicScreen.show(step.watchTitle(), step.watchBody());
-        if (policy.shouldSend(step)) notifier.send(step.watchTitle(), step.watchBody());
+        if (!policy.shouldSend(step)) return;
+        notifier.send(step.watchTitle(), step.watchBody());
+        if (settings.canSpeakOnWatch()) speaker.say(SpokenStep.of(step));
     }
 
     @Override
@@ -97,6 +104,7 @@ public final class MapsListenerService extends NotificationListenerService {
         policy.reset();
         notifier.clear();
         musicScreen.stop();
+        speaker.close();
     }
 
     /** The picture's shape as one bit for each pixel, or null when there is none. */

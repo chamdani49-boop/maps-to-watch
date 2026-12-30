@@ -6,6 +6,14 @@
         <package android:name="nodomain.freeyourgadget.gadgetbridge" />
     </queries>
 
+    <!-- Opens the Bluetooth call link that speaks on the watch. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="false"
         android:icon="@drawable/ic_nav"

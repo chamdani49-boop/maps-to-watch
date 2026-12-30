@@ -13,6 +13,7 @@ import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 
 public final class MainActivity extends Activity {
@@ -26,6 +27,7 @@ public final class MainActivity extends Activity {
     private ImageView icon;
     private MusicScreenDemo musicDemo;
     private WeatherFaceDemo weatherDemo;
+    private WatchSpeaker speaker;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -50,6 +52,7 @@ public final class MainActivity extends Activity {
         addButton(column, "Music screen test (80 seconds)", musicDemo::start);
         addButton(column, "Stop Music screen test", musicDemo::stop);
         addButton(column, "Watch face test: all arrows (needs Gadgetbridge)", weatherDemo::start);
+        addVoiceSetting(column);
         addButton(column, "3. Refresh last Maps data", this::refresh);
         column.addView(raw);
         column.addView(icon, new LinearLayout.LayoutParams(ICON_PX, ICON_PX));
@@ -74,6 +77,7 @@ public final class MainActivity extends Activity {
     protected void onDestroy() {
         musicDemo.stop();
         weatherDemo.stop();
+        speaker.close();
         super.onDestroy();
     }
 
@@ -86,6 +90,7 @@ public final class MainActivity extends Activity {
                 + "\nRead Maps notifications: " + (canRead ? "ON" : "OFF")
                 + "\nSend notifications: " + (manager.areNotificationsEnabled() ? "ON" : "OFF"));
         raw.setText(MapsListenerService.lastRaw + "\n\nRecent turns, newest first:\n" + MapsListenerService.history()
+                + "\n\nWatch voice: " + MapsListenerService.lastVoiceResult
                 + "\n\nUnknown turn picture: "
                 + (MapsListenerService.lastUnknownPicture.isEmpty() ? "none" : MapsListenerService.lastUnknownPicture));
         icon.setImageIcon(MapsListenerService.lastIcon);
@@ -97,6 +102,23 @@ public final class MainActivity extends Activity {
         } catch (PackageManager.NameNotFoundException e) {
             throw new IllegalStateException("This app is not installed", e);
         }
+    }
+
+    private void addVoiceSetting(LinearLayout column) {
+        AppSettings settings = new AppSettings(this);
+        Switch toggle = new Switch(this);
+        toggle.setText("Speak directions on the watch (experiment)");
+        toggle.setChecked(settings.canSpeakOnWatch());
+        toggle.setOnCheckedChangeListener((view, isOn) -> settings.setSpeakOnWatch(isOn));
+        column.addView(toggle);
+
+        TextView result = new TextView(this);
+        speaker = new WatchSpeaker(this, result::setText);
+        addButton(column, "Watch voice test", () -> {
+            result.setText("Opening the call link to the watch...");
+            speaker.say("In 200 metres, turn right onto MG Road");
+        });
+        column.addView(result);
     }
 
     private void addButton(LinearLayout column, String label, Runnable action) {
