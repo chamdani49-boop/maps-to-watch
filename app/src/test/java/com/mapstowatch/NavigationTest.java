@@ -65,4 +65,34 @@ public class NavigationTest {
         assertTrue(policy.shouldSend(at("800 m")));
         assertTrue(policy.shouldSend(at("400 m")));
     }
+
+    @Test public void picksTheFirstOfTwoTurns() {
+        assertEquals(Direction.RIGHT, NavInstruction.parse("90 m", "Turn right, then turn left").direction());
+        assertEquals(Direction.LEFT, NavInstruction.parse("90 m", "Turn left, then keep right").direction());
+        assertEquals(Direction.STRAIGHT, NavInstruction.parse("90 m", "Continue straight, then turn left").direction());
+        assertEquals(Direction.RIGHT, NavInstruction.parse("90 m", "Turn right onto Head Post Office Rd").direction());
+    }
+
+    private static void assertFace(int number, int code, Direction direction, int meters) {
+        FaceValue value = FaceValue.of(direction, meters);
+        assertEquals(number, value.number);
+        assertEquals(code, value.code);
+    }
+
+    @Test public void showsKilometresFromOneKilometre() {
+        assertFace(19, Direction.RIGHT.farCode, Direction.RIGHT, 1900);
+        assertFace(10, Direction.RIGHT.farCode, Direction.RIGHT, 1000);
+        assertFace(999, Direction.RIGHT.aheadCode, Direction.RIGHT, 999);
+        assertFace(99, Direction.RIGHT.farCode, Direction.RIGHT, 25000);
+    }
+
+    @Test public void bendsTheLaneOnlyWhenTheTurnIsClose() {
+        assertFace(301, Direction.LEFT.aheadCode, Direction.LEFT, 301);
+        assertFace(300, Direction.LEFT.closeCode, Direction.LEFT, 300);
+        assertFace(0, Direction.LEFT.closeCode, Direction.LEFT, 0);
+    }
+
+    @Test public void hidesTheNumberWhenHeadingOffWithoutADistance() {
+        assertFace(0, FaceValue.NO_DISTANCE_CODE, Direction.STRAIGHT, NavInstruction.UNKNOWN_DISTANCE);
+    }
 }

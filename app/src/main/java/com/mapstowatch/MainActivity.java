@@ -81,7 +81,7 @@ public final class MainActivity extends Activity {
         boolean canRead = listeners != null && listeners.contains(thisListener);
         status.setText("Read Maps notifications: " + (canRead ? "ON" : "OFF")
                 + "\nSend notifications: " + (manager.areNotificationsEnabled() ? "ON" : "OFF"));
-        raw.setText(MapsListenerService.lastRaw);
+        raw.setText(MapsListenerService.lastRaw + "\n\nRecent turns, newest first:\n" + MapsListenerService.history());
         icon.setImageIcon(MapsListenerService.lastIcon);
     }
 

@@ -1,6 +1,8 @@
 package com.mapstowatch;
 
+import java.util.EnumMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -13,6 +15,20 @@ final class NavInstruction {
     private static final Pattern TRIP_INFO =
             Pattern.compile("\\bETA\\b|\\d\\s*(?:min|hr)\\b|\\b\\d{1,2}:\\d{2}\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern THOUSANDS = Pattern.compile("\\d{1,3}(?:,\\d{3})+");
+
+    /** UNKNOWN has no phrase: Maps may show the direction only as a picture. */
+    private static final Map<Direction, Pattern> PHRASES = new EnumMap<>(Direction.class);
+
+    static {
+        PHRASES.put(Direction.U_TURN, Pattern.compile("\\bu-turn\\b"));
+        PHRASES.put(Direction.ROUNDABOUT, Pattern.compile("\\broundabout\\b"));
+        PHRASES.put(Direction.SLIGHT_LEFT, Pattern.compile("\\b(slight|keep|turn slightly) left\\b"));
+        PHRASES.put(Direction.SLIGHT_RIGHT, Pattern.compile("\\b(slight|keep|turn slightly) right\\b"));
+        PHRASES.put(Direction.LEFT, Pattern.compile("\\b(turn|sharp) (sharp )?left\\b"));
+        PHRASES.put(Direction.RIGHT, Pattern.compile("\\b(turn|sharp) (sharp )?right\\b"));
+        PHRASES.put(Direction.ARRIVE, Pattern.compile("\\b(arrive|arrived|destination)\\b"));
+        PHRASES.put(Direction.STRAIGHT, Pattern.compile("\\b(continue|straight|head)\\b"));
+    }
 
     final String distanceText;
     final int meters;
@@ -58,18 +74,19 @@ final class NavInstruction {
         return instruction.isEmpty() ? "Continue" : instruction;
     }
 
-    /** UNKNOWN when the words don't name a direction (Maps may show it only as a picture). */
+    /** The first turn named in the text, because Maps can add the one after it ("Turn right, then turn left"). */
     Direction direction() {
         String words = instruction.toLowerCase(Locale.ROOT);
-        if (words.contains("u-turn")) return Direction.U_TURN;
-        if (words.contains("roundabout")) return Direction.ROUNDABOUT;
-        if (words.matches(".*\\b(slight|keep) left\\b.*")) return Direction.SLIGHT_LEFT;
-        if (words.matches(".*\\b(slight|keep) right\\b.*")) return Direction.SLIGHT_RIGHT;
-        if (words.matches(".*\\bturn (sharp )?left\\b.*")) return Direction.LEFT;
-        if (words.matches(".*\\bturn (sharp )?right\\b.*")) return Direction.RIGHT;
-        if (words.matches(".*\\b(arrive|arrived|destination)\\b.*")) return Direction.ARRIVE;
-        if (words.matches(".*\\b(continue|straight|head)\\b.*")) return Direction.STRAIGHT;
-        return Direction.UNKNOWN;
+        Direction first = Direction.UNKNOWN;
+        int firstAt = Integer.MAX_VALUE;
+        for (Map.Entry<Direction, Pattern> phrase : PHRASES.entrySet()) {
+            Matcher match = phrase.getValue().matcher(words);
+            if (match.find() && match.start() < firstAt) {
+                first = phrase.getKey();
+                firstAt = match.start();
+            }
+        }
+        return first;
     }
 
     private static String instructionLine(CharSequence raw) {

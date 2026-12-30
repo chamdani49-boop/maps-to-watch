@@ -53,10 +53,9 @@ for record in fixer._parse_bin_descriptors(raw).records:
             start += size
         lists.append(items)
 print("total", len(raw))
-turns, lights, boxes, hours, minutes, digits = lists
-order = [(10, 300), (11, 50), (12, 1200), (16, 300), (17, 300), (6, 300), (13, 300), (19, 50), (20, 300), (0, 0)]
+turns, lights, boxes, hours, minutes, digits, units = lists
 sheet = Image.new("RGB", (440 * 5, 532 * 2))
-for n, (slot, metres) in enumerate(order):
+for n, (slot, metres) in enumerate(face.EXAMPLES):
     screen = single[0].copy()
     screen.alpha_composite(picture(turns[slot]), (0, face.SCENE_Y))
     screen.alpha_composite(picture(lights[n]), face.LIGHT_XY)
@@ -65,5 +64,6 @@ for n, (slot, metres) in enumerate(order):
     x = face.NUMBER_XY[0] + (4 - len(text)) * face.DIGIT[0] // 2
     for i, char in enumerate(text):
         screen.alpha_composite(picture(digits[int(char)]), (x + i * face.DIGIT[0], face.NUMBER_XY[1]))
+    screen.alpha_composite(picture(units[slot]), face.UNIT_XY)
     sheet.paste(face.on_watch(screen), (n % 5 * 440, n // 5 * 532))
 sheet.resize((1320, 638), Image.LANCZOS).save(sys.argv[3])

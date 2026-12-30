@@ -3,8 +3,10 @@
 
 To keep the file small, the road and the arrow are stored once, in the background. Each turn only replaces the strip
 between the distance and the arrow tip, and slots without a turn are transparent.
+The lane bends only for a turn that is close. Until then it stays straight, and the box shows the turn to come.
 The moving light follows the last digit of the seconds. The watch's own animation type is avoided because it is
-reported to restart the 5 Lite (Mi-Create issue 82). Uses the same weather codes as NavFace.
+reported to restart the 5 Lite (Mi-Create issue 82). The watch drops the first digit of a
+four-digit number, so longer distances arrive as tenths of a kilometre and a picture adds the point and "km".
 After compiling, always run xiaomi_bin_fixer.py on the result.
 """
 import xml.etree.ElementTree as ET
@@ -30,6 +32,17 @@ LIGHT_XY, LIGHT_W, LIGHT_H = (CX - 66, SCENE_Y + 94), 132, 178
 ARROW_TIP, ARROW_LEFT, ARROW_RIGHT = (CX, TIP), (CX - 64, TIP + 100), (CX + 64, TIP + 100)
 ARROW_NOTCH, ARROW_RIDGE = (CX, TIP + 78), (CX, TIP + 48)
 CLEAR = (0, 0, 0, 0)
+DIGIT_SIZE = 86
+UNIT_XY, UNIT_W, UNIT_H = (152, 34), 216, 122
+# Xiaomi weather number -> (road picture, turn box, unit picture). Keep in step with Direction.java.
+SLOTS = {slot: (name, name, "metres") for slot, name in PICTURES.items()} | {
+    7: ("straight", "left", "metres"), 8: ("straight", "right", "metres"),
+    14: ("straight", "slight_left", "metres"), 15: ("straight", "slight_right", "metres"),
+    1: ("straight", "straight", "km"), 2: ("straight", "left", "km"), 3: ("straight", "right", "km"),
+    4: ("straight", "slight_left", "km"), 5: ("straight", "slight_right", "km"), 9: ("straight", "u_turn", "km"),
+    18: ("straight", "roundabout", "km"), 29: ("straight", "unknown", "km"), 30: ("straight", "straight", "none"),
+}
+IDLE_SLOT = ("idle", "idle", "metres")
 
 
 def scale(points):
@@ -176,29 +189,52 @@ def light(index):
     return im.quantize(32, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).convert("RGBA")
 
 
-def compose(background, strips, boxes, lights, name, metres, second):
+def unit(name):
+    """Drawn over the number: nothing for metres, a point and "km" for tenths of a kilometre, or "GO" without a number."""
+    im = Image.new("RGBA", (UNIT_W * S, UNIT_H * S), CLEAR)
+    if name == "metres":
+        return im.resize((UNIT_W, UNIT_H))
+    d = ImageDraw.Draw(im)
+    middle = UNIT_W * S // 2
+    top = 0 if name == "none" else 92
+    d.rectangle((0, top * S, UNIT_W * S, UNIT_H * S), fill=(0, 0, 0, 255))
+    d.text((middle, (LABEL_Y - UNIT_XY[1]) * S), "km" if name == "km" else "follow the road", font=font(26 * S), fill=GREY, anchor="mm")
+    if name == "km":
+        d.ellipse([c * S for c in (UNIT_W / 2 - 8, 60, UNIT_W / 2 + 8, 76)], fill=(0, 0, 0, 255))
+        d.ellipse([c * S for c in (UNIT_W / 2 - 5.5, 63, UNIT_W / 2 + 5.5, 74)], fill=WHITE)
+    else:
+        d.text((middle, 44 * S), "GO", font=font(80 * S), fill=WHITE, anchor="mm")
+    return im.resize((UNIT_W, UNIT_H), Image.LANCZOS)
+
+
+def compose(background, strips, boxes, lights, units, slot, metres, second):
+    road, turn, unit_name = SLOTS.get(slot, IDLE_SLOT)
     screen = background.copy()
-    screen.alpha_composite(strips[name], (0, SCENE_Y))
+    screen.alpha_composite(strips[road], (0, SCENE_Y))
     screen.alpha_composite(lights[second], LIGHT_XY)
-    screen.alpha_composite(boxes[name], BOX_XY)
+    screen.alpha_composite(boxes[turn], BOX_XY)
     text = str(metres)
     start = NUMBER_XY[0] + (4 - len(text)) * DIGIT[0] // 2
     for i, char in enumerate(text):
-        screen.alpha_composite(glyph(char, 92, DIGIT, WHITE), (start + i * DIGIT[0], NUMBER_XY[1]))
+        screen.alpha_composite(glyph(char, DIGIT_SIZE, DIGIT, WHITE), (start + i * DIGIT[0], NUMBER_XY[1]))
+    screen.alpha_composite(units[unit_name], UNIT_XY)
     for x, char in zip((CX - 75, CX - 45, CX + 15, CX + 45), "1045"):
         screen.alpha_composite(glyph(char, 38, CLOCK_DIGIT, GREY), (x, CLOCK_Y))
     return screen
 
 
+# slot, number sent by the app
+EXAMPLES = [(3, 19), (8, 900), (10, 200), (11, 50), (30, 0), (14, 600), (16, 250), (6, 100), (13, 150), (19, 20)]
+
+
 def save_previews(parts):
-    order = ["right", "left", "straight", "slight_left", "slight_right", "u_turn", "roundabout", "arrive", "unknown", "idle"]
     cell = (W + 30, H + 30)
     sheet = Image.new("RGB", (cell[0] * 5, cell[1] * 2))
-    for i, name in enumerate(order):
-        metres = {"straight": 1200, "arrive": 50, "idle": 0}.get(name, 300)
-        sheet.paste(on_watch(compose(*parts, name, metres, 8)), (i % 5 * cell[0], i // 5 * cell[1]))
+    for i, (slot, number) in enumerate(EXAMPLES):
+        sheet.paste(on_watch(compose(*parts, slot, number, 8)), (i % 5 * cell[0], i // 5 * cell[1]))
     sheet.resize((cell[0] * 3, cell[1] * 6 // 5), Image.LANCZOS).save(HERE / f"{PROJECT}-sheet.png")
-    frames = [on_watch(compose(*parts, n, 300 - 30 * s, s)) for n in ("right", "slight_left") for s in range(FRAMES)]
+    ride = [(3, 12)] * 3 + [(3, 10)] * 2 + [(8, 900 - 100 * i) for i in range(6)] + [(10, 300 - 30 * i) for i in range(9)]
+    frames = [on_watch(compose(*parts, slot, number, i % FRAMES)) for i, (slot, number) in enumerate(ride)]
     frames[0].save(HERE / f"{PROJECT}-preview.gif", save_all=True, append_images=frames[1:], duration=1000, loop=0)
 
 
@@ -219,16 +255,19 @@ def main():
     for i, im in enumerate(lights):
         im.save(images / f"light_{i}.png")
 
-    names = [PICTURES.get(slot, "idle") for slot in range(WEATHER_SLOTS)]
+    units = {name: unit(name) for name in ("metres", "km", "none")}
+    for name, im in units.items():
+        im.quantize(32, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).convert("RGBA").save(images / f"unit_{name}.png")
+    slots = [SLOTS.get(slot, IDLE_SLOT) for slot in range(WEATHER_SLOTS)]
     root = ET.Element("FaceProject", DeviceType=DEVICE_TYPE, Id="")
     screen = ET.SubElement(root, "Screen", Title=PROJECT, Bitmap="preview.png")
     shared = {"Alpha": "255", "Visible_Src": "0"}
     ET.SubElement(screen, "Widget", Shape="30", Name="background", Bitmap="background.png",
                   X="0", Y="0", Width=str(W), Height=str(H), **shared)
     for name, source, files, (x, y), w, h in (
-        ("turn", "3031", [f"turn_{n}.png" for n in names], (0, SCENE_Y), W, STRIP_H),
+        ("turn", "3031", [f"turn_{road}.png" for road, _, _ in slots], (0, SCENE_Y), W, STRIP_H),
         ("light", "1911", [f"light_{i}.png" for i in range(FRAMES)], LIGHT_XY, LIGHT_W, LIGHT_H),
-        ("box", "3031", [f"box_{n}.png" for n in names], BOX_XY, BOX, BOX),
+        ("box", "3031", [f"box_{turn}.png" for _, turn, _ in slots], BOX_XY, BOX, BOX),
     ):
         ET.SubElement(screen, "Widget", Shape="31", Name=name, X=str(x), Y=str(y), Width=str(w), Height=str(h),
                       Index_Src=source, DefaultIndex="0", Alignment="0", Spacing="0", Blanking="0",
@@ -236,15 +275,18 @@ def main():
     for name, source, size_box, size, digits, (x, y), align, blanking, colour, extra in (
         ("hour", "0811", CLOCK_DIGIT, 38, 2, (CX - 75, CLOCK_Y), "0", "0", GREY, "0"),
         ("minute", "1011", CLOCK_DIGIT, 38, 2, (CX + 15, CLOCK_Y), "0", "0", GREY, "0"),
-        ("metres", "2031", DIGIT, 92, 4, NUMBER_XY, "1", "1", WHITE, "-."),
+        ("metres", "2031", DIGIT, DIGIT_SIZE, 4, NUMBER_XY, "1", "1", WHITE, "-."),
     ):
         files = {f"{name}_{i}.png": glyph(c, size, size_box, colour) for i, c in enumerate("0123456789" + extra)}
         save_list(files, images)
         ET.SubElement(screen, "Widget", Shape="32", Name=name, X=str(x), Y=str(y), Width=str(size_box[0] * digits),
                       Height=str(size_box[1]), Value_Src=source, Digits=str(digits), Alignment=align, Blanking=blanking,
                       Spacing="0", BitmapList="|".join(files), **shared)
-    parts = (background, strips, boxes, lights)
-    compose(*parts, "right", 300, 8).convert("RGB").resize(PREVIEW, Image.LANCZOS).quantize(
+    ET.SubElement(screen, "Widget", Shape="31", Name="unit", X=str(UNIT_XY[0]), Y=str(UNIT_XY[1]), Width=str(UNIT_W),
+                  Height=str(UNIT_H), Index_Src="3031", DefaultIndex="0", Alignment="0", Spacing="0", Blanking="0",
+                  BitmapList="|".join(f"({i}):unit_{name}.png" for i, (_, _, name) in enumerate(slots)), **shared)
+    parts = (background, strips, boxes, lights, units)
+    compose(*parts, 10, 200, 8).convert("RGB").resize(PREVIEW, Image.LANCZOS).quantize(
         PREVIEW_COLOURS, dither=Image.Dither.NONE).save(images / "preview.png")
     ET.indent(root)
     ET.ElementTree(root).write(HERE / PROJECT / f"{PROJECT}.fprj", encoding="utf-8", xml_declaration=True)
