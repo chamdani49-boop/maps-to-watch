@@ -8,8 +8,12 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 public class NavigationTest {
+    private static NavInstruction parse(String title, String text) {
+        return NavInstruction.parse(title, text, Direction.UNKNOWN);
+    }
+
     private static NavInstruction at(String distance) {
-        return NavInstruction.parse(distance, "Turn right onto MG Road");
+        return parse(distance, "Turn right onto MG Road");
     }
 
     @Test public void readsDistanceAndDirection() {
@@ -19,7 +23,7 @@ public class NavigationTest {
     }
 
     @Test public void readsCombinedTitleAndIgnoresTripInfo() {
-        NavInstruction step = NavInstruction.parse("1.2 km · Turn left", "12 min · 5 km · 10:45 ETA");
+        NavInstruction step = parse("1.2 km · Turn left", "12 min · 5 km · 10:45 ETA");
         assertEquals("← 1.2 km", step.watchTitle());
         assertEquals("Turn left", step.watchBody());
         assertEquals(1200, step.meters);
@@ -32,21 +36,21 @@ public class NavigationTest {
     }
 
     @Test public void showsNoArrowWhenDirectionIsUnknown() {
-        assertEquals("50 m", NavInstruction.parse("50 m", "Wright Street").watchTitle());
+        assertEquals("50 m", parse("50 m", "Wright Street").watchTitle());
     }
 
     @Test public void readsEveryDirection() {
-        assertEquals(Direction.LEFT, NavInstruction.parse("90 m", "Turn left onto MG Road").direction());
-        assertEquals(Direction.SLIGHT_RIGHT, NavInstruction.parse("90 m", "Keep right at the fork").direction());
-        assertEquals(Direction.SLIGHT_LEFT, NavInstruction.parse("90 m", "Slight left").direction());
-        assertEquals(Direction.U_TURN, NavInstruction.parse("90 m", "Make a U-turn").direction());
-        assertEquals(Direction.ROUNDABOUT, NavInstruction.parse("90 m", "At the roundabout, turn left").direction());
-        assertEquals(Direction.STRAIGHT, NavInstruction.parse("90 m", "Continue straight").direction());
-        assertEquals(Direction.ARRIVE, NavInstruction.parse("90 m", "Your destination is on the right").direction());
+        assertEquals(Direction.LEFT, parse("90 m", "Turn left onto MG Road").direction());
+        assertEquals(Direction.SLIGHT_RIGHT, parse("90 m", "Keep right at the fork").direction());
+        assertEquals(Direction.SLIGHT_LEFT, parse("90 m", "Slight left").direction());
+        assertEquals(Direction.U_TURN, parse("90 m", "Make a U-turn").direction());
+        assertEquals(Direction.ROUNDABOUT, parse("90 m", "At the roundabout, turn left").direction());
+        assertEquals(Direction.STRAIGHT, parse("90 m", "Continue straight").direction());
+        assertEquals(Direction.ARRIVE, parse("90 m", "Your destination is on the right").direction());
     }
 
     @Test public void returnsNullWithoutInstruction() {
-        assertNull(NavInstruction.parse(null, ""));
+        assertNull(parse(null, ""));
     }
 
     @Test public void alertsOncePerStage() {
@@ -67,10 +71,10 @@ public class NavigationTest {
     }
 
     @Test public void picksTheFirstOfTwoTurns() {
-        assertEquals(Direction.RIGHT, NavInstruction.parse("90 m", "Turn right, then turn left").direction());
-        assertEquals(Direction.LEFT, NavInstruction.parse("90 m", "Turn left, then keep right").direction());
-        assertEquals(Direction.STRAIGHT, NavInstruction.parse("90 m", "Continue straight, then turn left").direction());
-        assertEquals(Direction.RIGHT, NavInstruction.parse("90 m", "Turn right onto Head Post Office Rd").direction());
+        assertEquals(Direction.RIGHT, parse("90 m", "Turn right, then turn left").direction());
+        assertEquals(Direction.LEFT, parse("90 m", "Turn left, then keep right").direction());
+        assertEquals(Direction.STRAIGHT, parse("90 m", "Continue straight, then turn left").direction());
+        assertEquals(Direction.RIGHT, parse("90 m", "Turn right onto Head Post Office Rd").direction());
     }
 
     private static void assertFace(int number, int code, Direction direction, int meters) {
@@ -94,5 +98,31 @@ public class NavigationTest {
 
     @Test public void hidesTheNumberWhenHeadingOffWithoutADistance() {
         assertFace(0, FaceValue.NO_DISTANCE_CODE, Direction.STRAIGHT, NavInstruction.UNKNOWN_DISTANCE);
+    }
+
+    @Test public void usesThePictureWhenTheTextIsOnlyARoadName() {
+        NavInstruction step = NavInstruction.parse("1.2 km", "Head Post Office Rd", Direction.LEFT);
+        assertEquals(Direction.LEFT, step.direction());
+        assertEquals("← 1.2 km", step.watchTitle());
+        assertEquals("Head Post Office Rd", step.watchBody());
+        assertFace(12, Direction.LEFT.farCode, step.direction(), step.meters);
+    }
+
+    private static final String RIGHT_TURN = "000000000000000000000000000000000000000000000c0000001e0000001f00"
+            + "00000f80000007c0000003e001fffff007fffff80ffffff80f8001f01e0003e0"
+            + "1c0007c01c000f801c001f001c001e001c0008001c0000001c0000001c000000"
+            + "1c0000001c0000001c0000001c00000000000000000000000000000000000000";
+
+    @Test public void recognisesATurnPictureWithSmallDifferences() {
+        int[] rows = TurnPictures.fromHex(RIGHT_TURN);
+        rows[0] ^= 0xFFFF;
+        assertEquals(Direction.RIGHT, TurnPictures.match(rows));
+    }
+
+    @Test public void doesNotGuessFromAnUnfamiliarPicture() {
+        assertEquals(Direction.UNKNOWN, TurnPictures.match(new int[TurnPictures.SIZE]));
+        int[] solid = new int[TurnPictures.SIZE];
+        java.util.Arrays.fill(solid, -1);
+        assertEquals(Direction.UNKNOWN, TurnPictures.match(solid));
     }
 }

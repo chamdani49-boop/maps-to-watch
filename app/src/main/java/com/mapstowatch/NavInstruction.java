@@ -16,7 +16,7 @@ final class NavInstruction {
             Pattern.compile("\\bETA\\b|\\d\\s*(?:min|hr)\\b|\\b\\d{1,2}:\\d{2}\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern THOUSANDS = Pattern.compile("\\d{1,3}(?:,\\d{3})+");
 
-    /** UNKNOWN has no phrase: Maps may show the direction only as a picture. */
+    /** UNKNOWN has no phrase: Maps often sends only the road name, and shows the turn as a picture. */
     private static final Map<Direction, Pattern> PHRASES = new EnumMap<>(Direction.class);
 
     static {
@@ -33,15 +33,17 @@ final class NavInstruction {
     final String distanceText;
     final int meters;
     final String instruction;
+    private final Direction pictured;
 
-    private NavInstruction(String distanceText, int meters, String instruction) {
+    private NavInstruction(String distanceText, int meters, String instruction, Direction pictured) {
         this.distanceText = distanceText;
         this.meters = meters;
         this.instruction = instruction;
+        this.pictured = pictured;
     }
 
-    /** Returns null when the notification holds no usable instruction. */
-    static NavInstruction parse(CharSequence rawTitle, CharSequence rawText) {
+    /** pictured is the turn in the notification's picture. Returns null when there is no usable instruction. */
+    static NavInstruction parse(CharSequence rawTitle, CharSequence rawText, Direction pictured) {
         String title = instructionLine(rawTitle);
         String text = instructionLine(rawText);
         String distanceText = "";
@@ -62,7 +64,7 @@ final class NavInstruction {
         String separator = title.isEmpty() || text.isEmpty() ? "" : " - ";
         String instruction = title + separator + text;
         if (instruction.isEmpty() && distanceText.isEmpty()) return null;
-        return new NavInstruction(distanceText, meters, instruction);
+        return new NavInstruction(distanceText, meters, instruction, pictured);
     }
 
     String watchTitle() {
@@ -74,8 +76,13 @@ final class NavInstruction {
         return instruction.isEmpty() ? "Continue" : instruction;
     }
 
-    /** The first turn named in the text, because Maps can add the one after it ("Turn right, then turn left"). */
+    /** The picture is Google's own turn, so it wins. A road name can hold misleading words, like "Head Post Office Rd". */
     Direction direction() {
+        return pictured == Direction.UNKNOWN ? directionInWords() : pictured;
+    }
+
+    /** The first turn named in the text, because Maps can add the one after it ("Turn right, then turn left"). */
+    private Direction directionInWords() {
         String words = instruction.toLowerCase(Locale.ROOT);
         Direction first = Direction.UNKNOWN;
         int firstAt = Integer.MAX_VALUE;

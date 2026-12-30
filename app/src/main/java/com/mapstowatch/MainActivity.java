@@ -85,7 +85,9 @@ public final class MainActivity extends Activity {
         status.setText("Maps to Watch " + versionName() + " (use with watch face " + WATCH_FACE + ")"
                 + "\nRead Maps notifications: " + (canRead ? "ON" : "OFF")
                 + "\nSend notifications: " + (manager.areNotificationsEnabled() ? "ON" : "OFF"));
-        raw.setText(MapsListenerService.lastRaw + "\n\nRecent turns, newest first:\n" + MapsListenerService.history());
+        raw.setText(MapsListenerService.lastRaw + "\n\nRecent turns, newest first:\n" + MapsListenerService.history()
+                + "\n\nUnknown turn picture: "
+                + (MapsListenerService.lastUnknownPicture.isEmpty() ? "none" : MapsListenerService.lastUnknownPicture));
         icon.setImageIcon(MapsListenerService.lastIcon);
     }
 

@@ -80,4 +80,4 @@ The app has no internet permission. It reads only the Google Maps navigation not
 - Design inspired by the Beeline Moto II and two Dribbble concepts: [one](https://dribbble.com/shots/25741216-Apple-Watch-Navigation-Widget), [two](https://dribbble.com/shots/23156844-Navigation-Watch-App)
 - Built with Claude Code
 
-A personal project, not connected with Google, Xiaomi or Beeline. Licensed under [GPL-3.0](LICENSE).
+A personal project, not connected with Google, Xiaomi or Beeline. Licensed under [GPL-3.0](LICENSE). `TurnPictures.java` uses turn pictures from [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge), so that file is under AGPL-3.0.

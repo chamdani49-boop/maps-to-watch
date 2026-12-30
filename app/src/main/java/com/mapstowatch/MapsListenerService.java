@@ -1,6 +1,10 @@
 package com.mapstowatch;
 
 import android.app.Notification;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.Icon;
 import android.os.Bundle;
 import android.service.notification.NotificationListenerService;
@@ -14,7 +18,10 @@ public final class MapsListenerService extends NotificationListenerService {
     /** Shown on the main screen, to see exactly what this phone's Maps version sends. Memory only. */
     static volatile String lastRaw = "Nothing received yet";
     static volatile Icon lastIcon;
+    /** A turn picture the app doesn't know yet, as text that can be copied. Empty when there was none. */
+    static volatile String lastUnknownPicture = "";
     private static final int HISTORY_SIZE = 15;
+    private static final int HALF_VISIBLE = 128;
     private static final Deque<String> HISTORY = new ArrayDeque<>();
 
     private final AlertPolicy policy = new AlertPolicy();
@@ -42,8 +49,11 @@ public final class MapsListenerService extends NotificationListenerService {
                 + "\nsubText: " + extras.getCharSequence(Notification.EXTRA_SUB_TEXT)
                 + "\nbigText: " + extras.getCharSequence(Notification.EXTRA_BIG_TEXT);
         lastIcon = notification.getLargeIcon();
+        int[] picture = pictureRows(lastIcon);
+        Direction pictured = picture == null ? Direction.UNKNOWN : TurnPictures.match(picture);
+        if (picture != null && pictured == Direction.UNKNOWN) lastUnknownPicture = TurnPictures.toHex(picture);
 
-        NavInstruction step = NavInstruction.parse(title, text);
+        NavInstruction step = NavInstruction.parse(title, text, pictured);
         if (step == null) return;
         isNavigating = true;
         remember(step);
@@ -87,6 +97,24 @@ public final class MapsListenerService extends NotificationListenerService {
         policy.reset();
         notifier.clear();
         musicScreen.stop();
+    }
+
+    /** The picture's shape as one bit for each pixel, or null when there is none. */
+    private int[] pictureRows(Icon icon) {
+        Drawable drawable = icon == null ? null : icon.loadDrawable(this);
+        if (drawable == null) return null;
+        int size = TurnPictures.SIZE;
+        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        drawable.setBounds(0, 0, size, size);
+        drawable.draw(new Canvas(bitmap));
+        int[] rows = new int[size];
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                int bit = Color.alpha(bitmap.getPixel(x, y)) >= HALF_VISIBLE ? 1 : 0;
+                rows[y] = (rows[y] << 1) | bit;
+            }
+        }
+        return rows;
     }
 
     private static boolean isNavigation(StatusBarNotification posted) {
