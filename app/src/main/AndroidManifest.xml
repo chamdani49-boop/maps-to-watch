@@ -19,12 +19,24 @@
         android:icon="@drawable/ic_nav"
         android:label="Maps to Watch"
         android:theme="@android:style/Theme.DeviceDefault.DayNight">
-        <activity android:name=".MainActivity" android:exported="true">
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode|keyboardHidden"
+            android:exported="true"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".ToolsActivity" android:exported="false" android:label="Tests and tools" />
+        <!-- Lets Gadgetbridge read the one watch face the user chose to install. -->
+        <provider
+            android:name=".FaceFiles"
+            android:authorities="${applicationId}.faces"
+            android:exported="false"
+            android:grantUriPermissions="true" />
         <service
             android:name=".MapsListenerService"
             android:exported="true"

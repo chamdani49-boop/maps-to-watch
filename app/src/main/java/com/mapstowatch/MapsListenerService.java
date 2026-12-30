@@ -1,12 +1,15 @@
 package com.mapstowatch;
 
 import android.app.Notification;
+import android.content.ComponentName;
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.Icon;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 import java.util.ArrayDeque;
@@ -24,7 +27,11 @@ public final class MapsListenerService extends NotificationListenerService {
     private static final int HALF_VISIBLE = 128;
     private static final Deque<String> HISTORY = new ArrayDeque<>();
 
+    /** What the app's screen shows. Memory only. */
+    static final RideState RIDE = new RideState();
+
     private final AlertPolicy policy = new AlertPolicy();
+    private final ArrivalPolicy arrivalPolicy = new ArrivalPolicy();
     private WatchNotifier notifier;
     private MusicScreen musicScreen;
     private WeatherFace weatherFace;
@@ -32,6 +39,11 @@ public final class MapsListenerService extends NotificationListenerService {
     private AppSettings settings;
     static volatile String lastVoiceResult = "Nothing spoken yet";
     private boolean isNavigating;
+
+    static boolean isAllowed(Context context) {
+        String listeners = Settings.Secure.getString(context.getContentResolver(), "enabled_notification_listeners");
+        return listeners != null && listeners.contains(new ComponentName(context, MapsListenerService.class).flattenToString());
+    }
 
     @Override
     public void onCreate() {
@@ -50,8 +62,9 @@ public final class MapsListenerService extends NotificationListenerService {
         Bundle extras = notification.extras;
         CharSequence title = extras.getCharSequence(Notification.EXTRA_TITLE);
         CharSequence text = extras.getCharSequence(Notification.EXTRA_TEXT);
+        CharSequence subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT);
         lastRaw = "title: " + title + "\ntext: " + text
-                + "\nsubText: " + extras.getCharSequence(Notification.EXTRA_SUB_TEXT)
+                + "\nsubText: " + subText
                 + "\nbigText: " + extras.getCharSequence(Notification.EXTRA_BIG_TEXT);
         lastIcon = notification.getLargeIcon();
         int[] picture = pictureRows(lastIcon);
@@ -61,12 +74,17 @@ public final class MapsListenerService extends NotificationListenerService {
         NavInstruction step = NavInstruction.parse(title, text, pictured);
         if (step == null) return;
         isNavigating = true;
+        TripInfo trip = TripInfo.parse(subText, text, title);
+        RIDE.update(step, trip);
+        if (settings.isOn(AppSettings.ARRIVAL_CARDS) && arrivalPolicy.shouldSend(trip)) {
+            notifier.sendArrival(trip.watchTitle(), trip.watchBody());
+        }
         remember(step);
         weatherFace.show(step);
         musicScreen.show(step.watchTitle(), step.watchBody());
-        if (!policy.shouldSend(step)) return;
-        notifier.send(step.watchTitle(), step.watchBody());
-        if (settings.canSpeakOnWatch()) speaker.say(SpokenStep.of(step));
+        if (!policy.shouldSend(step, settings.alertMeters())) return;
+        if (settings.isOn(AppSettings.TURN_CARDS)) notifier.send(step.watchTitle(), step.watchBody());
+        if (settings.isOn(AppSettings.VOICE)) speaker.say(SpokenStep.of(step));
     }
 
     @Override
@@ -102,6 +120,8 @@ public final class MapsListenerService extends NotificationListenerService {
         isNavigating = false;
         weatherFace.clear();
         policy.reset();
+        arrivalPolicy.reset();
+        RIDE.clear();
         notifier.clear();
         musicScreen.stop();
         speaker.close();

@@ -10,7 +10,7 @@ import org.json.JSONObject;
 
 /** Sends numbers to a watch face disguised as weather, through Gadgetbridge: temperature = distance, icon = direction. */
 final class WeatherFace {
-    private static final String GADGETBRIDGE = "nodomain.freeyourgadget.gadgetbridge";
+    static final String GADGETBRIDGE = "nodomain.freeyourgadget.gadgetbridge";
     private static final String ACTION = GADGETBRIDGE + ".ACTION_GENERIC_WEATHER";
     private static final int KELVIN_OFFSET = 273;
     /** Clear sky, which the face shows as "not navigating". */

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Maps to Watch</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="app.css"></head>
+<body>
+<main id="ride"><canvas id="screen" role="img" aria-label="Current direction"></canvas>
+  <div id="bar">
+    <button id="setup" hidden></button>
+    <div class="places"><button data-place="home"></button><button data-place="office"></button></div>
+    <div class="tabs"><button data-open="designs">Designs</button><button data-open="settings">Settings</button></div>
+  </div></main>
+<section id="designs" class="page" hidden><header><button class="back" aria-label="Back">←</button><h1>Designs</h1></header>
+  <p>Tap one to change the app. Then put the matching face on your watch.</p><div id="grid"></div></section>
+<section id="settings" class="page" hidden><header><button class="back" aria-label="Back">←</button><h1>Settings</h1></header>
+  <h2>Buzz me before a turn</h2><div class="chips" id="alerts"></div>
+  <h2>Send to my watch</h2><div class="card" id="switches"></div>
+  <h2>Places</h2><div class="card"><button class="row" data-edit="home"></button><button class="row" data-edit="office"></button></div>
+  <h2>Setup</h2><div class="card" id="checks"></div>
+  <button class="wide" id="tools">Tests and tools</button><p id="version"></p></section>
+<div id="sheet" class="sheet" hidden><div role="dialog" aria-modal="true" aria-labelledby="sheet-title"><canvas id="sheet-face"></canvas><h2 id="sheet-title"></h2><p id="sheet-text"></p>
+  <button class="wide main" id="install">Install on watch</button><button class="wide" id="later">Not now</button></div></div>
+<div id="place" class="sheet" hidden><form role="dialog" aria-modal="true" aria-labelledby="place-title"><h2 id="place-title"></h2><label for="place-text">Address or place name, as you would type it in Google Maps</label>
+  <input id="place-text" autocomplete="off" maxlength="200"><button class="wide main">Save</button><button class="wide" type="button" id="cancel">Cancel</button></form></div>
+<div id="toast" role="status"></div>
+<script src="designs.js"></script><script src="app.js"></script>
+</body></html>

@@ -10,10 +10,11 @@ import java.util.regex.Pattern;
 final class NavInstruction {
     static final int UNKNOWN_DISTANCE = -1;
 
-    private static final Pattern DISTANCE =
+    static final Pattern DISTANCE =
             Pattern.compile("(\\d+(?:[.,]\\d+)*)\\s*(km|mi|ft|yd|m)\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern TRIP_INFO =
             Pattern.compile("\\bETA\\b|\\d\\s*(?:min|hr)\\b|\\b\\d{1,2}:\\d{2}\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ROAD = Pattern.compile("\\b(?:onto|towards?)\\s+(.+)", Pattern.CASE_INSENSITIVE);
     private static final Pattern THOUSANDS = Pattern.compile("\\d{1,3}(?:,\\d{3})+");
 
     /** UNKNOWN has no phrase: Maps often sends only the road name, and shows the turn as a picture. */
@@ -76,6 +77,12 @@ final class NavInstruction {
         return instruction.isEmpty() ? "Continue" : instruction;
     }
 
+    /** Only the road, for screens that already show the turn: "Lake Road" from "Turn right onto Lake Road". */
+    String road() {
+        Matcher named = ROAD.matcher(instruction);
+        return named.find() ? named.group(1) : watchBody();
+    }
+
     /** The picture is Google's own turn, so it wins. A road name can hold misleading words, like "Head Post Office Rd". */
     Direction direction() {
         return pictured == Direction.UNKNOWN ? directionInWords() : pictured;
@@ -111,7 +118,7 @@ final class NavInstruction {
         return rest.replaceAll("^[\\s\\-–—·•,:]+|[\\s\\-–—·•,:]+$", "");
     }
 
-    private static int toMeters(String number, String unit) {
+    static int toMeters(String number, String unit) {
         String plain = THOUSANDS.matcher(number).matches() ? number.replace(",", "") : number.replace(',', '.');
         double amount;
         try {

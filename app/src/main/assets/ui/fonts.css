@@ -1,0 +1,14 @@
+/* Open Font License fonts, Latin letters only. */
+@font-face { font-family: "Overpass"; font-weight: 800; src: url(fonts/overpass.woff2) format("woff2"); }
+@font-face { font-family: "Doto"; font-weight: 900; src: url(fonts/doto.woff2) format("woff2"); }
+@font-face { font-family: "Orbitron"; font-weight: 800; src: url(fonts/orbitron.woff2) format("woff2"); }
+@font-face { font-family: "Courier Prime"; font-weight: 700; src: url(fonts/courier-prime.woff2) format("woff2"); }
+@font-face { font-family: "B612 Mono"; font-weight: 700; src: url(fonts/b612-mono.woff2) format("woff2"); }
+@font-face { font-family: "Anton"; font-weight: 400; src: url(fonts/anton.woff2) format("woff2"); }
+@font-face { font-family: "Bungee"; font-weight: 400; src: url(fonts/bungee.woff2) format("woff2"); }
+@font-face { font-family: "Josefin Sans"; font-weight: 700; src: url(fonts/josefin-sans.woff2) format("woff2"); }
+@font-face { font-family: "Chivo"; font-weight: 800; src: url(fonts/chivo.woff2) format("woff2"); }
+@font-face { font-family: "Press Start 2P"; font-weight: 400; src: url(fonts/press-start-2p.woff2) format("woff2"); }
+@font-face { font-family: "Barlow Semi Condensed"; font-weight: 700; src: url(fonts/barlow-semi-condensed.woff2) format("woff2"); }
+@font-face { font-family: "Figtree"; font-weight: 700; src: url(fonts/figtree.woff2) format("woff2"); }
+@font-face { font-family: "Saira Condensed"; font-weight: 700; src: url(fonts/saira-condensed.woff2) format("woff2"); }

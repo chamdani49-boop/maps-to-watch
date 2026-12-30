@@ -1,130 +1,115 @@
 package com.mapstowatch;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.app.NotificationManager;
-import android.content.ComponentName;
-import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
-import android.provider.Settings;
-import android.widget.Button;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.Switch;
-import android.widget.TextView;
+import android.view.View;
+import android.view.WindowInsets;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 
+/** Shows the app's own pages from assets/ui. The same drawings make the watch faces, so the two always match. */
 public final class MainActivity extends Activity {
-    /** The app and the face share weather codes, so an older face shows wrong pictures. */
-    private static final String WATCH_FACE = "NavNight km";
-    private static final int PADDING_PX = 48;
-    private static final int ICON_PX = 240;
+    private static final String PAGE = "file:///android_asset/ui/index.html";
+    private static final int EDGE_TO_EDGE = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+    private static final int DARK_ICONS = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
 
-    private TextView status;
-    private TextView raw;
-    private ImageView icon;
-    private MusicScreenDemo musicDemo;
-    private WeatherFaceDemo weatherDemo;
-    private WatchSpeaker speaker;
+    private WebView web;
+    private boolean isLoaded;
+    private int topPx;
+    private int bottomPx;
 
     @Override
+    @SuppressLint("SetJavaScriptEnabled") // Only pages inside this app are loaded, and the app has no internet permission.
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        musicDemo = new MusicScreenDemo(new MusicScreen(this));
-        weatherDemo = new WeatherFaceDemo(new WeatherFace(this));
-        LinearLayout column = new LinearLayout(this);
-        column.setOrientation(LinearLayout.VERTICAL);
-        column.setPadding(PADDING_PX, PADDING_PX, PADDING_PX, PADDING_PX);
+        web = new WebView(this);
+        web.getSettings().setJavaScriptEnabled(true);
+        web.getSettings().setBlockNetworkLoads(true);
+        web.getSettings().setTextZoom(100);
+        web.setVerticalScrollBarEnabled(false);
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return true;
+            }
 
-        status = new TextView(this);
-        raw = new TextView(this);
-        raw.setTextIsSelectable(true);
-        icon = new ImageView(this);
-        icon.setBackgroundColor(0xFF555555);
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                isLoaded = true;
+                sendInsets();
+            }
 
-        column.addView(status);
-        addButton(column, "1. Allow notification access",
-                () -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
-        addButton(column, "2. Send a test to the watch",
-                () -> new WatchNotifier(this).send("→ 200 m", "Turn right onto MG Road"));
-        addButton(column, "Music screen test (80 seconds)", musicDemo::start);
-        addButton(column, "Stop Music screen test", musicDemo::stop);
-        addButton(column, "Watch face test: all arrows (needs Gadgetbridge)", weatherDemo::start);
-        addVoiceSetting(column);
-        addButton(column, "3. Refresh last Maps data", this::refresh);
-        column.addView(raw);
-        column.addView(icon, new LinearLayout.LayoutParams(ICON_PX, ICON_PX));
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFitsSystemWindows(true);
-        scroll.addView(column);
-        setContentView(scroll);
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 0);
-        }
+            /** Android can stop the page's process to free memory. Without this, the whole app would close. */
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                recreate();
+                return true;
+            }
+        });
+        web.addJavascriptInterface(new AppBridge(this), "Phone");
+        web.setOnApplyWindowInsetsListener((view, insets) -> {
+            keepInsets(insets);
+            return insets;
+        });
+        getWindow().setStatusBarColor(0);
+        getWindow().setNavigationBarColor(0);
+        setContentView(web);
+        setDarkIcons(false);
+        web.loadUrl(PAGE);
+        askForNotifications();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        refresh();
+        web.onResume();
+    }
+
+    @Override
+    protected void onPause() {
+        web.onPause();
+        super.onPause();
     }
 
     @Override
     protected void onDestroy() {
-        musicDemo.stop();
-        weatherDemo.stop();
-        speaker.close();
+        web.destroy();
         super.onDestroy();
     }
 
-    private void refresh() {
-        NotificationManager manager = getSystemService(NotificationManager.class);
-        String listeners = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
-        String thisListener = new ComponentName(this, MapsListenerService.class).flattenToString();
-        boolean canRead = listeners != null && listeners.contains(thisListener);
-        status.setText("Maps to Watch " + versionName() + " (use with watch face " + WATCH_FACE + ")"
-                + "\nRead Maps notifications: " + (canRead ? "ON" : "OFF")
-                + "\nSend notifications: " + (manager.areNotificationsEnabled() ? "ON" : "OFF"));
-        raw.setText(MapsListenerService.lastRaw + "\n\nRecent turns, newest first:\n" + MapsListenerService.history()
-                + "\n\nWatch voice: " + MapsListenerService.lastVoiceResult
-                + "\n\nUnknown turn picture: "
-                + (MapsListenerService.lastUnknownPicture.isEmpty() ? "none" : MapsListenerService.lastUnknownPicture));
-        icon.setImageIcon(MapsListenerService.lastIcon);
+    /** Back closes the open page first, then the app. */
+    @Override
+    public void onBackPressed() {
+        web.evaluateJavascript("window.App ? App.back() : false", closed -> {
+            if (!"true".equals(closed)) finish();
+        });
     }
 
-    private String versionName() {
-        try {
-            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-        } catch (PackageManager.NameNotFoundException e) {
-            throw new IllegalStateException("This app is not installed", e);
+    void askForNotifications() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 0);
         }
     }
 
-    private void addVoiceSetting(LinearLayout column) {
-        AppSettings settings = new AppSettings(this);
-        Switch toggle = new Switch(this);
-        toggle.setText("Speak directions on the watch (experiment)");
-        toggle.setChecked(settings.canSpeakOnWatch());
-        toggle.setOnCheckedChangeListener((view, isOn) -> settings.setSpeakOnWatch(isOn));
-        column.addView(toggle);
-
-        TextView result = new TextView(this);
-        speaker = new WatchSpeaker(this, result::setText);
-        addButton(column, "Watch voice test", () -> {
-            result.setText("Opening the call link to the watch...");
-            speaker.say("In 200 metres, turn right onto MG Road");
-        });
-        column.addView(result);
+    void setDarkIcons(boolean isDark) {
+        web.setSystemUiVisibility(EDGE_TO_EDGE | (isDark ? DARK_ICONS : 0));
     }
 
-    private void addButton(LinearLayout column, String label, Runnable action) {
-        Button button = new Button(this);
-        button.setText(label);
-        button.setOnClickListener(view -> action.run());
-        column.addView(button);
+    private void keepInsets(WindowInsets insets) {
+        topPx = insets.getSystemWindowInsetTop();
+        bottomPx = insets.getSystemWindowInsetBottom();
+        sendInsets();
+    }
+
+    private void sendInsets() {
+        if (!isLoaded) return;
+        float density = getResources().getDisplayMetrics().density;
+        web.evaluateJavascript("App.insets(" + topPx / density + "," + bottomPx / density + ")", null);
     }
 }

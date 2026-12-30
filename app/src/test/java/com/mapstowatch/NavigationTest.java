@@ -5,9 +5,12 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.util.Set;
 import org.junit.Test;
 
 public class NavigationTest {
+    private static final Set<Integer> ALL_ALERTS = Set.of(1000, 500, 200, 50);
+
     private static NavInstruction parse(String title, String text) {
         return NavInstruction.parse(title, text, Direction.UNKNOWN);
     }
@@ -55,19 +58,19 @@ public class NavigationTest {
 
     @Test public void alertsOncePerStage() {
         AlertPolicy policy = new AlertPolicy();
-        assertTrue(policy.shouldSend(at("450 m")));
-        assertFalse(policy.shouldSend(at("300 m")));
-        assertTrue(policy.shouldSend(at("195 m")));
-        assertFalse(policy.shouldSend(at("205 m")));
-        assertFalse(policy.shouldSend(at("190 m")));
-        assertTrue(policy.shouldSend(at("50 m")));
+        assertTrue(policy.shouldSend(at("450 m"), ALL_ALERTS));
+        assertFalse(policy.shouldSend(at("300 m"), ALL_ALERTS));
+        assertTrue(policy.shouldSend(at("195 m"), ALL_ALERTS));
+        assertFalse(policy.shouldSend(at("205 m"), ALL_ALERTS));
+        assertFalse(policy.shouldSend(at("190 m"), ALL_ALERTS));
+        assertTrue(policy.shouldSend(at("50 m"), ALL_ALERTS));
     }
 
     @Test public void alertsForNewStepWithSameWording() {
         AlertPolicy policy = new AlertPolicy();
-        policy.shouldSend(at("20 m"));
-        assertTrue(policy.shouldSend(at("800 m")));
-        assertTrue(policy.shouldSend(at("400 m")));
+        policy.shouldSend(at("20 m"), ALL_ALERTS);
+        assertTrue(policy.shouldSend(at("800 m"), ALL_ALERTS));
+        assertTrue(policy.shouldSend(at("400 m"), ALL_ALERTS));
     }
 
     @Test public void picksTheFirstOfTwoTurns() {

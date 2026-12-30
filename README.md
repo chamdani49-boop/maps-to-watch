@@ -18,12 +18,20 @@ One setup only: Redmi Watch 5 Lite (firmware **5.2.154**), vivo X200T, and Gadge
 
 1. **Connect the watch to [Gadgetbridge](https://gadgetbridge.org).** Pair it with Mi Fitness first, then follow [Gadgetbridge's guide to get your watch's auth key](https://gadgetbridge.org/basics/pairing/huami-xiaomi-server/). Enter the key with `0x` in front. Treat the key like a password: never post it or your Mi Fitness logs.
 2. **Stop Mi Fitness.** Only one app can be connected to the watch at a time.
-3. **Install the face.** The app and the face share weather codes, so always update both together. An old face shows 2.8 km as "28 metres". Switch the watch to a built-in face, then install [`watchface/NavNight.bin`](watchface/NavNight.bin) with Gadgetbridge's file installer.
-4. **Build and install the app** (below). Android may ask you to allow restricted settings for sideloaded apps.
-5. **In the app,** tap *1. Allow notification access*, then *Watch face test: all arrows*. Twelve screens should appear, one every 4 seconds, starting with **GO**, **1.9 km**, **900 metres** and **200 metres**.
+3. **Build and install the app** (below). Android may ask you to allow restricted settings for sideloaded apps. Open it and finish the setup it asks for.
+4. **Choose a design.** Switch the watch to a built-in face first. Then tap *Designs*, pick one, tap *Install on watch*, and confirm in Gadgetbridge. The app and the faces share weather codes, so install the face again after an update. An old face shows 2.8 km as "28 metres".
+5. **Test it:** *Settings*, *Tests and tools*, *Watch face test: all arrows*. Twelve screens should appear, one every 4 seconds, starting with **GO**, **1.9 km**, **900 metres** and **200 metres**.
 6. **Start a route in Google Maps.** The face follows it.
 
 If updates stop when the phone is locked, allow background use for this app and Gadgetbridge.
+
+## Designs
+
+There are 13: Cockpit, Glass cards, Night road, Road sign, Dot matrix, Neon sunset, Rally roadbook, Radar, Daylight, Truck art, Chronograph, Contour map and Arcade. Each one changes the app's screen and has its own watch face.
+
+`app/src/main/assets/ui/designs.js` draws both, so they match. After changing a design, run `watchface/build_designs.sh` to make the faces again.
+
+Only Night road has been tested on a real watch so far. The files of the other 12 were checked on a computer.
 
 ## Build the app
 
@@ -35,15 +43,16 @@ Needs JDK 17 or newer and the Android SDK (platform 35).
 
 The APK is in `app/build/outputs/apk/debug/`.
 
-## Build the watch face
+## Build the watch faces
 
-Needs Docker, Python 3.11+ and Pillow (`pip install pillow`). The font path is for macOS; on Linux, change `FONT` in `make_face.py`.
+Needs Docker, Google Chrome, Python 3.11+ and Pillow (`pip install pillow`). The font path is for macOS; on Linux, change `FONT` in `make_face.py`.
 
 ```bash
-watchface/build.sh
+watchface/build.sh          # Night road, and downloads the tools
+watchface/build_designs.sh  # the other 12
 ```
 
-The script draws the images, downloads Mi Create's compiler and Xiaomi Watchface Toolkit, compiles the face, fixes the image format, and rebuilds the screens from the finished file so you can check them.
+The scripts draw the images, download Mi Create's compiler and Xiaomi Watchface Toolkit, compile the faces, fix the image format, and rebuild the screens from the finished file so you can check them.
 
 **Don't skip the fix.** The compiler reports "No Errors", but its own output disconnected the watch during install.
 
@@ -51,6 +60,10 @@ The script draws the images, downloads Mi Create's compiler and Xiaomi Watchface
 
 | File | What it does |
 |---|---|
+| `assets/ui/designs.js` | Draws all 13 designs, for the phone and the watch |
+| `assets/ui/app.js` | The app's screens |
+| `AppBridge.java` | What those screens can ask the phone to do |
+| `FaceFiles.java` | Hands a watch face to Gadgetbridge |
 | `MapsListenerService.java` | Reads the Google Maps notification |
 | `NavInstruction.java` | Turns its text into metres and a direction |
 | `TurnPictures.java` | Recognises the turn picture when Maps sends only a road name |
@@ -58,7 +71,8 @@ The script draws the images, downloads Mi Create's compiler and Xiaomi Watchface
 | `FaceValue.java` | Chooses metres or km, and a straight or bent lane |
 | `WeatherFace.java` | Sends the fake weather to Gadgetbridge |
 | `MusicScreen.java` | Also shows the turn as a "song" |
-| `watchface/make_night_face.py` | Draws the face |
+| `watchface/make_night_face.py` | Draws the Night road face |
+| `watchface/make_design_faces.py` | Turns the other designs into faces |
 | `watchface/builder/set_id.py` | Gives the face its own ID, because the compiler ignores the project's |
 | `watchface/check_night_face.py` | Rebuilds the screens from a finished file |
 
@@ -77,13 +91,14 @@ The script draws the images, downloads Mi Create's compiler and Xiaomi Watchface
 
 ## Privacy
 
-The app has no internet permission. It reads only the Google Maps navigation notification, and sends the turn to Gadgetbridge and to notifications on your phone.
+The app has no internet permission. It reads only the Google Maps navigation notification, and sends the turn to Gadgetbridge and to notifications on your phone. Home and Office stay on the phone until you tap one, which opens it in Google Maps.
 
 ## Credits
 
 - [Gadgetbridge](https://gadgetbridge.org), [Mi Create](https://github.com/ooflet/Mi-Create) and [Xiaomi Watchface Toolkit](https://github.com/small2cats/xiaomi-watchface-toolkit)
 - 5 Lite research by [n35tef](https://github.com/n35tef/redmi-watch5lite-claude-faces) and [dppablito4-oss](https://github.com/dppablito4-oss/redmi_5_lite)
 - Design inspired by the Beeline Moto II and two Dribbble concepts: [one](https://dribbble.com/shots/25741216-Apple-Watch-Navigation-Widget), [two](https://dribbble.com/shots/23156844-Navigation-Watch-App)
+- Fonts from Google Fonts, under the [SIL Open Font License](app/src/main/assets/ui/fonts/OFL.txt)
 - Built with Claude Code
 
 A personal project, not connected with Google, Xiaomi or Beeline. Licensed under [GPL-3.0](LICENSE). `TurnPictures.java` uses turn pictures from [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge), so that file is under AGPL-3.0.
