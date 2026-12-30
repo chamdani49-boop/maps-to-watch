@@ -1,14 +1,25 @@
 # Maps to Watch
 
-Google Maps turn directions on a **Redmi Watch 5 Lite**, by making the watch think it is showing the weather.
+Google Maps turn directions on a **Redmi Watch 5 Lite**, so you can ride without mounting your phone. Pick one of 13 designs, and the app and the watch face match.
 
 ![All 13 designs, each on the phone and on the watch](screenshots/designs.png)
 
-The watch can't run third-party apps, but a custom watch face can show the weather. So the app sends **temperature = distance to the turn** and **weather icon = turn direction**, and the face draws them as a night road.
+## How it works
+
+The watch can't run third-party apps, but a custom watch face can show the weather. So the app sends the turn as fake weather: **temperature = distance to the turn** and **weather icon = turn direction**. The face draws them as an arrow and a distance.
 
 ```
 Google Maps notification → this Android app → Gadgetbridge → custom watch face
 ```
+
+## Features
+
+- **Live directions** on the watch face, and on the phone in the same design
+- **13 designs**, each with its own watch face, sent to Gadgetbridge from the app
+- **Turn cards** that buzz at 1000, 500, 200 and 50 m. You choose which.
+- **Arrival cards** with the time and distance left: at the start, at 5 km and at 1 km
+- **Home and Office** buttons that start Google Maps in two-wheeler mode. Long-press one to change it.
+- **Watch voice** (experiment, off by default): speaks directions through a Bluetooth call link. It doesn't work on every watch.
 
 ## The app
 
@@ -41,7 +52,9 @@ Night road, with every type of turn:
 
 ![Night road screens](watchface/NavNight-sheet.png)
 
-Only Night road has been tested on a real watch so far. The files of the other 12 were checked on a computer.
+**Only Night road has been tested on a real watch so far.** The files of the other 12 were checked on a computer. If you try one, start with a single face, and please open an issue to say how it went.
+
+To change design later, pick it in the app and install its face again. Gadgetbridge doesn't let other apps switch between installed faces.
 
 ## Build the app
 
@@ -77,6 +90,8 @@ The scripts draw the images, download Mi Create's compiler and Xiaomi Watchface 
 | `MapsListenerService.java` | Reads the Google Maps notification |
 | `NavInstruction.java` | Turns its text into metres and a direction |
 | `TurnPictures.java` | Recognises the turn picture when Maps sends only a road name |
+| `TripInfo.java` | Reads the arrival time and distance left |
+| `AlertPolicy.java`, `ArrivalPolicy.java` | Decide when to send a card |
 | `Direction.java` | Weather codes for each turn |
 | `FaceValue.java` | Chooses metres or km, and a straight or bent lane |
 | `WeatherFace.java` | Sends the fake weather to Gadgetbridge |
@@ -86,16 +101,17 @@ The scripts draw the images, download Mi Create's compiler and Xiaomi Watchface 
 | `watchface/builder/set_id.py` | Gives the face its own ID, because the compiler ignores the project's |
 | `watchface/check_night_face.py` | Rebuilds the screens from a finished file |
 
-`make_face.py` (plain arrows) and `make_ride_face.py` (Beeline style) are earlier designs. The final face reuses parts of them, and the weather numbers in `make_face.py` and `make_night_face.py` must stay in step with `Direction.java`.
+`make_face.py` (plain arrows) and `make_ride_face.py` (Beeline style) are earlier designs. Night road reuses parts of them, and the weather numbers in `make_face.py` and `make_night_face.py` must stay in step with `Direction.java`.
 
 ## Limits
 
 - One drawing per type of turn, not a live map. It doesn't show roundabout exits.
-- The lane bends for a left or right turn only in the last 300 m. It can't show bends in the road that Google doesn't announce.
+- On Night road, the lane bends for a left or right turn only in the last 300 m. The faces can't show bends in the road that Google doesn't announce.
 - The longest distance it can show is 9.9 km.
 - The face can't show road names. They appear on notification cards instead.
 - The app reads English notification text and known turn pictures. If Google changes them, the face may show **?**.
-- The moving light is an effect. It doesn't show speed or distance.
+- Moving parts, such as Night road's light, are effects. They don't show speed or distance.
+- Arrival times are tested only with sample text so far, not on a real ride.
 - The watch's weather is wrong while you navigate.
 - Keep voice directions on, and only look at the watch when it is safe.
 
