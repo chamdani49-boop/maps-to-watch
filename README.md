@@ -2,13 +2,19 @@
 
 Google Maps turn directions on a **Redmi Watch 5 Lite**, by making the watch think it is showing the weather.
 
-![All screens](watchface/NavNight-sheet.png)
+![All 13 designs, each on the phone and on the watch](screenshots/designs.png)
 
 The watch can't run third-party apps, but a custom watch face can show the weather. So the app sends **temperature = distance to the turn** and **weather icon = turn direction**, and the face draws them as a night road.
 
 ```
 Google Maps notification → this Android app → Gadgetbridge → custom watch face
 ```
+
+## The app
+
+![Home screen, design picker, installing a face, and settings](screenshots/app.png)
+
+The pictures are drawn by the app's own code on a computer, with made-up roads and times.
 
 ## Tested with
 
@@ -30,6 +36,10 @@ If updates stop when the phone is locked, allow background use for this app and 
 There are 13: Cockpit, Glass cards, Night road, Road sign, Dot matrix, Neon sunset, Rally roadbook, Radar, Daylight, Truck art, Chronograph, Contour map and Arcade. Each one changes the app's screen and has its own watch face.
 
 `app/src/main/assets/ui/designs.js` draws both, so they match. After changing a design, run `watchface/build_designs.sh` to make the faces again.
+
+Night road, with every type of turn:
+
+![Night road screens](watchface/NavNight-sheet.png)
 
 Only Night road has been tested on a real watch so far. The files of the other 12 were checked on a computer.
 
